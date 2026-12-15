@@ -1,16 +1,17 @@
-// One-off artwork build, independent of the app and its normal install:
+// Web-only artwork build, independent of the app and its normal install:
 // npm install --prefix .artifacts/icons --ignore-scripts --no-save sharp@0.34.5
 // node scripts/render-icons.mjs && npm run build:web
+// Validate the checked-in web source PNG/ICO files with --check.
 import { Buffer } from 'node:buffer';
 import { readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 
 const root = new URL('../', import.meta.url);
+const web = new URL('web/', root);
+const check = process.argv.includes('--check');
 const sharp = createRequire(new URL('.artifacts/icons/package.json', root))('sharp');
-const source = await readFile(new URL('web/favicon.svg', root), 'utf8');
+const source = await readFile(new URL('favicon.svg', web), 'utf8');
 const light = source.replace(/<style>[\s\S]*?<\/style>/, '');
-// Apply the same dark style unconditionally in the non-browser SVG renderer.
-const dark = source.replace(/@media \(prefers-color-scheme: dark\)\s*\{([\s\S]+?)\}\s*<\/style>/, '$1</style>');
 // Let iOS, macOS and other maskable launchers apply their own corner shape.
 const fullBleed = light.replace(' clip-path="url(#frame)"', '').replace(/<use id="outline"[^>]*\/>/, '');
 
@@ -20,14 +21,20 @@ function render(svg, size) {
   return image.png({ compressionLevel: 9 }).toBuffer();
 }
 
+async function save(name, bytes) {
+  const file = new URL(name, web);
+  if (!check) return writeFile(file, bytes);
+  if (!(await readFile(file)).equals(bytes)) {
+    throw new Error(name + ' differs from favicon.svg. Run node scripts/render-icons.mjs.');
+  }
+}
+
 for (const [file, svg, size] of [
-  ['web/apple-touch-icon.png', fullBleed, 180],
-  ['web/icon-1024.png', fullBleed, 1024],
-  ['web/icon-192.png', light, 192],
-  ['web/icon-512.png', light, 512],
-  ['raycast/assets/icon.png', light, 512],
-  ['raycast/assets/icon@dark.png', dark, 512],
-]) await writeFile(new URL(file, root), await render(svg, size));
+  ['apple-touch-icon.png', fullBleed, 180],
+  ['icon-1024.png', fullBleed, 1024],
+  ['icon-192.png', light, 192],
+  ['icon-512.png', light, 512],
+]) await save(file, await render(svg, size));
 
 // The ICO directory points to PNG frames, one for each size advertised in HTML.
 const sizes = [16, 32, 48];
@@ -47,4 +54,4 @@ for (const [i, size] of sizes.entries()) {
   frames.push(frame);
   offset += frame.length;
 }
-await writeFile(new URL('web/favicon.ico', root), Buffer.concat(frames));
+await save('favicon.ico', Buffer.concat(frames));

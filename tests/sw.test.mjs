@@ -132,12 +132,10 @@ test('Launchers apply their own mask to opaque artwork, separate from rounded fa
   await readIcon('dist/apple-touch-icon.png', 180, 2);
 });
 
-test('The web mark and Raycast icon support a dark appearance.', async () => {
+test('The browser and in-app icon use the system appearance.', async () => {
   const svg = await readFile(new URL('../dist/favicon.svg', import.meta.url), 'utf8');
+  const html = await readFile(new URL('../dist/index.html', import.meta.url), 'utf8');
   assert.match(svg, /prefers-color-scheme:\s*dark/);
-  const manifest = JSON.parse(await readFile(new URL('../raycast/package.json', import.meta.url), 'utf8'));
-  const icon = 'raycast/assets/' + manifest.icon;
-  const light = await readIcon(icon, 512, 6);
-  const dark = await readIcon(icon.replace(/\.png$/, '@dark.png'), 512, 6);
-  assert.ok(!light.equals(dark));
+  assert.match(html, /rel="icon" href="favicon\.svg" type="image\/svg\+xml"/);
+  assert.match(html, /<img src="favicon\.svg"[^>]+alt="">/);
 });
