@@ -13,6 +13,7 @@ const allowed = new Set([
   'dist/index.html', 'dist/model.js', 'dist/schema.js', 'dist/site-config.js',
   'dist/styles.css', 'dist/sync-state.js', 'docs/login.jpg',
   'dist/pwa.js', 'dist/sw.js', 'dist/manifest.webmanifest', 'dist/icon-192.png', 'dist/icon-512.png',
+  'web/habits.js', 'dist/habits.js', 'tests/habits.test.mjs',
   'tests/pwa.test.mjs', 'tests/sw.test.mjs',
   'scripts/check-release.mjs', 'scripts/serve.py', 'tests/app.test.mjs', 'tests/account.test.mjs', 'tests/cloud.test.mjs',
   'packages/core/tests/model.test.mjs', 'tests/schema.test.mjs', 'packages/core/tests/sync-state.test.mjs',
