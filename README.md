@@ -181,7 +181,7 @@ The npm lockfile pins the development dependencies. A `minimatch` override selec
 - `packages/core/src/` owns the reusable package code and shared types. `packages/core/lib/` contains ignored build output for npm.
 - `scripts/sync-core.mjs` generates the browser's shared modules from the built package. `web/account.js` and `web/cloud.js` keep browser connection setup separate.
 - `scripts/check-package.mjs` validates the npm tarball and an independent JavaScript and TypeScript consumer.
-- `web/favicon.svg` is the shared icon source. The SVG and Raycast support light and dark appearances; installed web apps use a single high-contrast palette. See `scripts/render-icons.mjs` to regenerate the checked-in assets.
+- `web/favicon.svg` is the shared icon source. Browser and Raycast icons use charcoal on near-white in light mode and off-white on near-black in dark mode. Installed web apps use the light icon as a fixed, high-contrast palette. See `scripts/render-icons.mjs` to regenerate the checked-in assets.
 - `web/manifest.webmanifest` defines PWA installation, and `web/pwa.js` provides the browser controls.
 - `web/sw.js` defines the public offline shell and its version.
 - `packages/core/tests/` tests the model and sync calculations, while `tests/` covers browser integration and account boundaries.

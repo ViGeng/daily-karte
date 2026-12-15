@@ -12,7 +12,7 @@ const light = source.replace(/<style>[\s\S]*?<\/style>/, '');
 // Apply the same dark style unconditionally in the non-browser SVG renderer.
 const dark = source.replace(/@media \(prefers-color-scheme: dark\)\s*\{([\s\S]+?)\}\s*<\/style>/, '$1</style>');
 // Let iOS, macOS and other maskable launchers apply their own corner shape.
-const fullBleed = light.replace(' clip-path="url(#frame)"', '');
+const fullBleed = light.replace(' clip-path="url(#frame)"', '').replace(/<use id="outline"[^>]*\/>/, '');
 
 function render(svg, size) {
   const image = sharp(Buffer.from(svg), { density: 1152 }).resize(size);
