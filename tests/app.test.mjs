@@ -28,6 +28,8 @@ test('Review preserves its layout, recording works before authentication, and si
         addEventListener(type, callback) { events.set(type, callback); },
         dispatch(type) { events.get(type)?.(); },
         querySelector() { return null; },
+        showModal() { this.open = true; },
+        close() { this.open = false; events.get('close')?.(); },
         focus() {},
         getClientRects() { return [{}]; },
         closest(selector) { return selector === 'button' ? this : null; },
@@ -78,6 +80,16 @@ test('Review preserves its layout, recording works before authentication, and si
     await import('../dist/app.js');
     assert.equal(element('#workspace').hidden, true);
     const click = dataset => handlers.get('click')({ target: { dataset, closest() { return this; } } });
+    const saveHabits = (...ids) => {
+      click({ action: 'edit-habits' });
+      assert.equal(element('#editor').open, true);
+      assert.match(element('#editor-content').innerHTML, /type="checkbox" name="habit"/);
+      handlers.get('submit')({
+        target: { id: 'habit-form', querySelectorAll: () => ids.map(value => ({ value })) },
+        preventDefault() {},
+      });
+      assert.equal(element('#editor').open, false);
+    };
     click({ action: 'guest-entry' });
     assert.equal(element('#login-screen').hidden, true);
     assert.equal(element('#workspace').hidden, false);
@@ -91,7 +103,8 @@ test('Review preserves its layout, recording works before authentication, and si
       assert.match(markup, /Weekly activity blocks/);
       assert.ok(markup.indexOf('Yearly activity heatmap') < markup.indexOf('Weekly activity blocks'));
       assert.doesNotMatch(markup, /review-tabs|week-calendar|calendar-hours/);
-      assert.equal((markup.match(/scope="col"/g) || []).length, 8);
+      const weekTable = markup.match(/<table class="week-table".*?<\/table>/s)[0];
+      assert.equal((weekTable.match(/scope="col"/g) || []).length, 8);
       const range = markup.match(/data-start-slot="(\d+)" data-end-slot="(\d+)"/);
       assert.ok(range);
       const spans = [...markup.matchAll(/<td rowspan="(\d+)"><button class="week-slot /g)].map(match => Number(match[1]));
@@ -101,6 +114,18 @@ test('Review preserves its layout, recording works before authentication, and si
       return markup;
     };
     const initialReview = assertReview();
+    assert.match(initialReview, /Choose cards/);
+    saveHabits('breakfast', 'coffee', 'dinner');
+    const guestReview = assertReview();
+    assert.ok(guestReview.indexOf('Yearly activity heatmap') < guestReview.indexOf('Daily habits'));
+    assert.ok(guestReview.indexOf('Daily habits') < guestReview.indexOf('Weekly activity blocks'));
+    assert.equal((guestReview.match(/class="habit-mark is-done"/g) || []).length, 2);
+    assert.equal((guestReview.match(/class="habit-mark/g) || []).length, 21);
+    assert.equal([...cached.keys()].some(key => key.includes('.habits.')), false);
+    click({ action: 'edit-habits' });
+    assert.match(element('#editor-content').innerHTML, /value="coffee" checked/);
+    element('#close-editor').dispatch('click');
+    assert.equal(assertReview(), guestReview);
     const initialFormatters = formatterCount;
     const initialWrites = contentWrites;
     windowHandlers.get('hashchange')();
@@ -125,6 +150,7 @@ test('Review preserves its layout, recording works before authentication, and si
     click({ reviewShift: '-1' });
     const emptyReview = assertReview();
     assert.match(emptyReview, /There are no duration estimates for this week/);
+    assert.doesNotMatch(emptyReview, /habit-mark is-done|aria-current="date"/);
     assert.doesNotMatch(emptyReview, /distribution-slice|NaN|Infinity/);
     click({ action: 'review-now' });
     assertReview();
@@ -163,6 +189,17 @@ test('Review preserves its layout, recording works before authentication, and si
     cloud.onAuth({ uid: 'timeline-test', displayName: 'Timeline test' });
     const remote = { cards: DEFAULT_CARDS.map(card => ({ ...card })), entries: [] };
     cloud.onData(remote);
+    click({ view: 'insights' });
+    const habitKey = 'daily-karte.v1.habits.timeline-test';
+    assert.match(assertReview(), /Choose cards/);
+    cached.set(habitKey, '{bad JSON');
+    windowHandlers.get('storage')({ key: habitKey });
+    assert.match(assertReview(), /Choose cards/);
+    saveHabits('breakfast', 'coffee', 'removed');
+    assert.deepEqual(JSON.parse(cached.get(habitKey)), ['breakfast', 'coffee']);
+    assert.equal(writes.length, 0);
+    assert.match(assertReview(), /0\/2 today/);
+    assert.match(assertReview(), /aria-current="date"/);
     click({ view: 'today' });
     click({ record: 'breakfast' });
     const assertRecorded = () => {
@@ -196,6 +233,7 @@ test('Review preserves its layout, recording works before authentication, and si
     }
     handlers.get('visibilitychange')();
     assert.equal(element('#breadcrumb').textContent, 'Review');
+    assert.match(assertReview(), /0\/2 today/);
     globals.window.matchMedia = query => ({ matches: query === '(display-mode: standalone)', addEventListener() {} });
     for (const hash of ['#today', '#insights', '#cards', '']) {
       globals.location.hash = hash;
@@ -262,6 +300,8 @@ test('Review preserves its layout, recording works before authentication, and si
     assert.match(element('#view-content').innerHTML, /class="entry-title">Coffee<\/h3>/);
     globals.navigator.standalone = true;
     click({ view: 'insights' });
+    assert.match(assertReview(), /1\/2 today/);
+    assert.equal((assertReview().match(/class="habit-mark is-done"/g) || []).length, 1);
     click({ action: 'sign-in' });
     assert.equal(typeof finishSignIn, 'function');
     document.hidden = true;
@@ -289,6 +329,17 @@ test('Review preserves its layout, recording works before authentication, and si
     await new Promise(resolve => setTimeout(resolve, 0));
     assert.equal(element('#workspace').hidden, true);
     assert.equal(cached.get('daily-karte.v1.last-account'), '');
+    cloud.onAuth({ uid: 'another-account' });
+    cloud.onData(remote);
+    click({ view: 'insights' });
+    assert.match(assertReview(), /Choose cards/);
+    saveHabits('reading');
+    assert.match(assertReview(), /0\/1 today/);
+    saveHabits();
+    assert.match(assertReview(), /Choose cards/);
+    assert.deepEqual(JSON.parse(cached.get(habitKey)), ['breakfast', 'coffee']);
+    click({ action: 'sign-out' });
+    await new Promise(resolve => setTimeout(resolve, 0));
     await import('../dist/app.js?after-sign-out');
     assert.equal(element('#workspace').hidden, true);
     assert.equal(element('#login-screen').hidden, false);
