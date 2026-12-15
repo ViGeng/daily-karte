@@ -104,18 +104,38 @@ test('Activation cleans only this app shell and an explicit update message skips
   assert.equal(app.skipped(), true);
 });
 
-test('The install manifest provides in-scope standalone launch and correctly sized icons.', async () => {
+async function readIcon(path, size, colorType) {
+  const png = await readFile(new URL('../' + path, import.meta.url));
+  assert.equal(png.toString('hex', 0, 8), '89504e470d0a1a0a', path);
+  assert.equal(png.readUInt32BE(16), size, path);
+  assert.equal(png.readUInt32BE(20), size, path);
+  assert.equal(png[25], colorType, path); // PNG IHDR: 2 = opaque RGB, 6 = RGBA.
+  return png;
+}
+
+test('Launchers apply their own mask to opaque artwork, separate from rounded fallback icons.', async () => {
   const manifest = JSON.parse(await readFile(new URL('../dist/manifest.webmanifest', import.meta.url), 'utf8'));
   assert.equal(manifest.display, 'standalone');
   assert.equal(manifest.scope, './');
   assert.equal(manifest.start_url, './#today');
-  assert.equal(manifest.icons.length, 2);
-  for (const icon of manifest.icons) {
-    const png = await readFile(new URL(`../dist/${icon.src}`, import.meta.url));
-    const size = Number(icon.sizes.split('x')[0]);
-    assert.equal(png.readUInt32BE(16), size);
-    assert.equal(png.readUInt32BE(20), size);
-    assert.equal(png[25], 2);
-    assert.ok(icon.purpose.includes('maskable'));
+  const app = await worker();
+  await app.dispatch('install');
+  for (const [size, purpose] of [[192, 'any'], [512, 'any'], [1024, 'maskable']]) {
+    const icon = manifest.icons.find(item => item.sizes === size + 'x' + size && item.purpose === purpose);
+    assert.ok(icon, 'missing ' + size + 'px ' + purpose + ' icon');
+    assert.equal(icon.type, 'image/png');
+    await readIcon('dist/' + icon.src, size, purpose === 'maskable' ? 2 : 6);
+    assert.ok(app.cached.has('https://example.com/app/' + icon.src));
   }
+  const html = await readFile(new URL('../dist/index.html', import.meta.url), 'utf8');
+  assert.match(html, /rel="apple-touch-icon" href="apple-touch-icon\.png" sizes="180x180"/);
+  await readIcon('dist/apple-touch-icon.png', 180, 2);
+});
+
+test('The browser and in-app icon use the system appearance.', async () => {
+  const svg = await readFile(new URL('../dist/favicon.svg', import.meta.url), 'utf8');
+  const html = await readFile(new URL('../dist/index.html', import.meta.url), 'utf8');
+  assert.match(svg, /prefers-color-scheme:\s*dark/);
+  assert.match(html, /rel="icon" href="favicon\.svg" type="image\/svg\+xml"/);
+  assert.match(html, /<img src="favicon\.svg"[^>]+alt="">/);
 });

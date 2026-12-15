@@ -59,8 +59,6 @@ svg { flex-shrink: 0; }
 .skip-link { position: fixed; top: -100px; left: 16px; z-index: 100; padding: 12px; background: var(--green); color: var(--on-green); }
 .skip-link:focus { top: 12px; }
 .brand { display: flex; align-items: center; gap: 9px; font-size: 23px; font-weight: 650; letter-spacing: -.8px; }
-.brand-mark { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; width: 30px; height: 30px; padding: 7px; border-radius: 8px; background: var(--green); }
-.brand-mark i { background: var(--on-green); border-radius: 1px; }
 .app-shell { min-height: 100vh; }
 html { scrollbar-gutter: stable; }
 body:has(dialog[open]) { overflow: hidden; }

@@ -88,7 +88,7 @@ The charts summarize estimated durations for records ending in the selected week
 
 ## Install and use offline
 
-DailyKarte now includes a PWA manifest, standalone launch settings, and 192-pixel and 512-pixel home-screen icons. Installation requires HTTPS or a localhost preview, and the available installation controls depend on the browser. The app's **Add to home screen** button opens the browser's installation prompt when available. On iPhone and iPad, it explains how to use Safari's Share menu to add the app to the home screen. Installed windows hide the installation button. [MDN describes browser installation requirements](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable).
+DailyKarte supports standalone launch. The 180-pixel Apple touch icon and 1024-pixel maskable icon are opaque squares so the system can apply its own corners. Other launchers can use the rounded 192- and 512-pixel icons. Installation requires HTTPS or a localhost preview, and the available installation controls depend on the browser. The app's **Add to home screen** button opens the browser's installation prompt when available. On iPhone and iPad, it explains how to use Safari's Share menu to add the app to the home screen. Installed windows hide the installation button. [MDN describes browser installation requirements](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable).
 
 The installed PWA opens Your day on every fresh launch, including when it restores a Cards or Review URL. A personal workspace also returns to Your day for the current date when brought back from the background, unless an editor or Google sign-in popup is open. Cards and Review remain available through navigation. New browser visits without a valid view open Your day, while explicit browser links still select their requested view.
 
@@ -182,7 +182,7 @@ The npm lockfile pins the development dependencies. A `minimatch` override selec
 - `packages/core/src/` owns the reusable package code and shared types. `packages/core/lib/` contains ignored build output for npm.
 - `scripts/sync-core.mjs` generates the browser's shared modules from the built package. `web/account.js` and `web/cloud.js` keep browser connection setup separate.
 - `scripts/check-package.mjs` validates the npm tarball and an independent JavaScript and TypeScript consumer.
-- `web/favicon.svg` contains the editable site icon. Its companion image assets support browser tabs and mobile home screens.
+- `web/favicon.svg` is the Web icon source. Browser tabs and the in-app mark use charcoal on near-white in light mode and off-white on near-black in dark mode. Installed web apps use the light icon as a fixed, high-contrast palette. See `scripts/render-icons.mjs` to regenerate the checked-in assets.
 - `web/manifest.webmanifest` defines PWA installation, and `web/pwa.js` provides the browser controls.
 - `web/sw.js` defines the public offline shell and its version.
 - `packages/core/tests/` tests the model and sync calculations, while `tests/` covers browser integration and account boundaries.
