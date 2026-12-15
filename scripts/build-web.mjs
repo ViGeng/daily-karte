@@ -4,7 +4,7 @@ const check = process.argv.includes('--check');
 const files = [
   'app.js', 'account.js', 'cloud.js', 'icons.js', 'index.html', 'styles.css',
   'pwa.js', 'sw.js', 'manifest.webmanifest', 'favicon.svg', 'favicon.ico',
-  'apple-touch-icon.png', 'icon-192.png', 'icon-512.png',
+  'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-1024.png',
 ];
 await mkdir(new URL('../dist/', import.meta.url), { recursive: true });
 for (const name of files) {

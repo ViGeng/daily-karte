@@ -79,6 +79,7 @@ const allowed = new Set([
   'raycast/tests/presentation.test.ts',
   'raycast/tests/calendar.test.ts',
   'raycast/tests/session.test.ts',
+  'scripts/render-icons.mjs', 'web/icon-1024.png', 'dist/icon-1024.png', 'raycast/assets/icon@dark.png',
 ]);
 const skipped = new Set(['.git', 'node_modules', '.artifacts']);
 const patterns = [
@@ -115,7 +116,8 @@ async function inspect(directory, relative = '') {
       continue;
     }
     found.add(name);
-    if (['web/favicon.ico', 'web/apple-touch-icon.png', 'web/icon-192.png', 'web/icon-512.png', 'raycast/assets/icon.png', 'raycast/metadata/daily-karte-1.png', 'raycast/metadata/daily-karte-2.png', 'raycast/metadata/daily-karte-3.png', 'docs/login.jpg', 'dist/favicon.ico', 'dist/apple-touch-icon.png', 'dist/icon-192.png', 'dist/icon-512.png'].includes(name)) continue;
+    // Only files in the release allowlist reach this binary-content check.
+    if (/\.(?:png|ico|jpg)$/.test(name)) continue;
     const source = await readFile(absolute, 'utf8');
     for (const [index, line] of source.split('\n').entries()) {
       for (const [label, pattern] of patterns) {
