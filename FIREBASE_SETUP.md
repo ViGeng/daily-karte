@@ -54,6 +54,55 @@ The included files already specify the static output directory and Firestore rul
 
 The default production URL is `https://<your-project-id>.web.app`. This source release does not include a hosted service or an author-operated database.
 
+## Optional: deploy DailyKarte Hosting from GitHub Actions
+
+The `ViGeng/daily-karte` workflow can deploy the existing `dailykarte` Firebase Hosting site after both CI jobs pass on a push to `main`. Pull requests never deploy, and the checked public build remains in guest mode. Only the staged deploy copy gets the public Firebase project ID. The workflow does not modify Firestore, Firebase Auth, the published npm package, or Raycast.
+
+This is **off by default**. A GitHub repository admin and a Google Cloud project administrator must configure it once. Use [Google Cloud's deployment-pipeline federation guide](https://cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines) and [GitHub's GCP OIDC setup guide](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-google-cloud-platform). Do not use a downloadable service account key or a `FIREBASE_TOKEN`.
+
+1. In GitHub **Settings → Environments**, create `firebase-production`. Under **Deployment branches and tags**, allow only the `main` branch (no tag rule). Consider a required reviewer if you want a manual approval before each live deployment. Keep changes to the deployment workflow on `main` review-protected.
+2. In Google Cloud, create a dedicated service account and a dedicated workload identity pool/provider in the `dailykarte` project, as shown below. The [Firebase Hosting CLI role requirements](https://firebase.google.com/docs/projects/iam/roles-predefined-product#firebase-hosting-roles) call for `roles/firebasehosting.admin` and `roles/serviceusage.apiKeysViewer`. Do not grant Owner/Editor, Firestore, or Firebase Auth roles to this account. The provider accepts only the current repository and owner IDs, the `main` branch, a `push` event, the `firebase-production` environment, and this one workflow file. Use the default provider audience.
+3. In the GitHub `firebase-production` environment, add **environment variables** `FIREBASE_WIF_PROVIDER` and `FIREBASE_DEPLOY_SERVICE_ACCOUNT` with the respective values printed below. These IDs are not secrets. Only after that setup is ready, add the **repository variable** `FIREBASE_HOSTING_ENABLED=true` under **Settings → Secrets and variables → Actions → Variables**. Setting the switch does not deploy by itself: it enables the next eligible push to `main`.
+
+Run the following once with an authorized Google Cloud CLI account. The existing Hosting site must already be set up. If the named resources already exist, inspect their roles and trust conditions rather than reusing a pool that trusts other workloads.
+
+```sh
+PROJECT_ID=dailykarte
+PROJECT_NUMBER="$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')"
+POOL_ID=daily-karte-actions
+PROVIDER_ID=github-main
+SERVICE_ACCOUNT_ID=daily-karte-hosting-ci
+SERVICE_ACCOUNT="$SERVICE_ACCOUNT_ID@$PROJECT_ID.iam.gserviceaccount.com"
+
+gcloud services enable iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com firebasehosting.googleapis.com \
+  --project="$PROJECT_ID"
+gcloud iam service-accounts create "$SERVICE_ACCOUNT_ID" --project="$PROJECT_ID"
+for role in roles/firebasehosting.admin roles/serviceusage.apiKeysViewer; do
+  gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+    --member="serviceAccount:$SERVICE_ACCOUNT" --role="$role"
+done
+
+gcloud iam workload-identity-pools create "$POOL_ID" \
+  --project="$PROJECT_ID" --location=global --display-name='DailyKarte GitHub Actions'
+
+GITHUB_MAPPINGS='google.subject=assertion.sub,attribute.repository_id=assertion.repository_id,attribute.repository_owner_id=assertion.repository_owner_id,attribute.ref=assertion.ref,attribute.event_name=assertion.event_name,attribute.environment=assertion.environment,attribute.workflow_ref=assertion.workflow_ref'
+GITHUB_CONDITION="attribute.repository_id == '1448434788' && attribute.repository_owner_id == '31836829' && attribute.ref == 'refs/heads/main' && attribute.event_name == 'push' && attribute.environment == 'firebase-production' && attribute.workflow_ref == 'ViGeng/daily-karte/.github/workflows/ci.yml@refs/heads/main'"
+gcloud iam workload-identity-pools providers create-oidc "$PROVIDER_ID" \
+  --project="$PROJECT_ID" --location=global --workload-identity-pool="$POOL_ID" \
+  --display-name='DailyKarte main deployment' --issuer-uri='https://token.actions.githubusercontent.com' \
+  --attribute-mapping="$GITHUB_MAPPINGS" --attribute-condition="$GITHUB_CONDITION"
+
+POOL_PATH="projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$POOL_ID"
+gcloud iam service-accounts add-iam-policy-binding "$SERVICE_ACCOUNT" \
+  --project="$PROJECT_ID" --role='roles/iam.workloadIdentityUser' \
+  --member="principalSet://iam.googleapis.com/$POOL_PATH/attribute.repository_id/1448434788"
+
+printf 'FIREBASE_WIF_PROVIDER=%s/providers/%s\n' "$POOL_PATH" "$PROVIDER_ID"
+printf 'FIREBASE_DEPLOY_SERVICE_ACCOUNT=%s\n' "$SERVICE_ACCOUNT"
+```
+
+After the first eligible push, confirm **Deploy production Hosting** passed in GitHub and check the new release and Google sign-in at [dailykarte.web.app](https://dailykarte.web.app). An already-installed PWA may need its **Update app** prompt. Unset `FIREBASE_HOSTING_ENABLED` to stop deployments on future pushes. Production jobs run one at a time without cutting off an active deployment, and skip commits already superseded on `main`. To roll back a live release, pause auto-deploy and select the earlier release in Firebase Hosting's release history, or revert the change on `main`.
+
 ## Verify access before storing personal data
 
 - You confirm that a new or explicitly signed-out device shows Google sign-in and the separate guest option.
