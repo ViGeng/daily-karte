@@ -68,7 +68,8 @@ Existing records are not merged when you open the app. Existing card names, note
 - You can choose a built-in icon or enter a custom emoji for each card.
 - You can review a daily timeline and approximate activity totals.
 - You can review a GitHub-style yearly heatmap whose color intensity represents estimated daily activity duration.
-- You can view a compact Monday-to-Sunday grid of 30-minute time blocks directly below the heatmap.
+- In **Review → Daily habits → Choose cards**, select the cards you want to track. The weekly checklist fills in automatically, including past records and activities without a duration. Each card counts once per local end date. Editing or deleting records updates the checks without creating new records. Your selection stays in this browser, separately for each account, and resets when you leave a guest session.
+- You can view a compact Monday-to-Sunday grid of 30-minute time blocks below the checklist.
 - You can compare weekly activity durations with a donut chart and horizontal bars below the block view.
 - You can select a heatmap square or weekly block to review its week and open that day's totals and editable timeline below.
 - You can try an isolated guest session without creating an account.

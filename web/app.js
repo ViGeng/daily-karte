@@ -2,6 +2,7 @@ import { DEFAULT_CARDS, DURATION_OPTIONS, createId, dateKey, shiftDay, formatDur
 import { icon, activityIcons, isActivityIcon } from './icons.js';
 import { createAccountStore } from './account.js';
 import { isValidState } from './schema.js';
+import { habitRows } from './habits.js';
 import { startAppExperience } from './pwa.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -66,6 +67,9 @@ const account = createAccountStore({
 });
 let demo = false;
 let demoState = null;
+// Only the selection is a preference. It is not part of the synced journal.
+const temporaryHabits = new Map();
+const habitKey = () => demo ? null : `${STORAGE_KEY}.habits.${account.user.uid}`;
 let selectedDay = dateKey();
 const initialView = location.hash.slice(1);
 const isStandalone = () => Boolean(window.matchMedia?.('(display-mode: standalone)')?.matches || globalThis.navigator?.standalone);
@@ -153,6 +157,7 @@ function makeDemo() {
 function toggleDemo() {
   dismissToast();
   demo = !demo;
+  temporaryHabits.delete(null);
   account.setWritesPaused(demo);
   if (demo) {
     demoState = makeDemo();
@@ -349,7 +354,7 @@ function renderInsights(summary) {
   const rangeDate = (key, includeYear) => rangeFormatters[Number(Boolean(includeYear))].format(new Date(`${key}T12:00:00`));
   const label = `${rangeDate(start, start.slice(0, 4) !== end.slice(0, 4))} – ${rangeDate(end, true)}`;
   const nextDisabled = start >= weekStart(dateKey());
-  return `${renderHeatmap(reviewYear)}<section class="review-week" aria-label="Weekly activity overview"><div class="review-period"><button class="icon-button" data-review-shift="-1" aria-label="Previous week">${icon('left')}</button><h2>${label}</h2><button class="icon-button" data-review-shift="1" aria-label="Next week" ${nextDisabled ? 'disabled' : ''}>${icon('right')}</button><button class="subtle-button" data-action="review-now">This week</button></div>${renderWeek(week)}</section>${renderDistribution(week)}${reviewDayExpanded ? `<section class="review-day" aria-label="Selected day details"><div class="section-heading"><h2>${dayLabel(selectedDay)}, ${selectedDay.slice(0, 4)}</h2><button class="subtle-button" data-action="close-review-day">Close details</button></div>${renderDayInsights(summary)}</section>` : ''}<button class="export-button" data-action="export">${icon('download')} Export ${demo ? 'sample' : 'your'} records</button>`;
+  return `${renderHeatmap(reviewYear)}<section class="review-week" aria-label="Weekly activity overview"><div class="review-period"><button class="icon-button" data-review-shift="-1" aria-label="Previous week">${icon('left')}</button><h2>${label}</h2><button class="icon-button" data-review-shift="1" aria-label="Next week" ${nextDisabled ? 'disabled' : ''}>${icon('right')}</button><button class="subtle-button" data-action="review-now">This week</button></div>${renderHabits(week.days)}${renderWeek(week)}</section>${renderDistribution(week)}${reviewDayExpanded ? `<section class="review-day" aria-label="Selected day details"><div class="section-heading"><h2>${dayLabel(selectedDay)}, ${selectedDay.slice(0, 4)}</h2><button class="subtle-button" data-action="close-review-day">Close details</button></div>${renderDayInsights(summary)}</section>` : ''}<button class="export-button" data-action="export">${icon('download')} Export ${demo ? 'sample' : 'your'} records</button>`;
 }
 
 function renderHeatmap(year) {
@@ -369,6 +374,42 @@ function renderHeatmap(year) {
     return `<button class="heatmap-day heat-${level}${day.count && !day.totalMinutes ? ' duration-unknown' : ''}" data-day="${day.day}" style="grid-column:${Math.floor((offset + index) / 7) + 2};grid-row:${(offset + index) % 7 + 2}" aria-label="${label}" title="${label}" aria-pressed="${day.day === selectedDay}" tabindex="${day.day === focusDay ? '0' : '-1'}" ${future ? 'disabled' : ''}></button>`;
   }).join('');
   return `<section class="insight-card heatmap-card" aria-label="Yearly activity heatmap"><div class="heatmap-heading"><h2>Activity heatmap</h2><div class="heatmap-year"><button class="icon-button" data-review-year-shift="-1" aria-label="Previous heatmap year">${icon('left')}</button><span>${year}</span><button class="icon-button" data-review-year-shift="1" aria-label="Next heatmap year" ${year >= Number(dateKey().slice(0, 4)) ? 'disabled' : ''}>${icon('right')}</button></div></div><p class="review-summary"><strong>${summaryDuration(minutes)}</strong> <span>·</span> ${count} ${count === 1 ? 'record' : 'records'}</p><div class="heatmap-scroll" tabindex="0" role="region" aria-label="Scrollable activity heatmap"><div class="heatmap-grid" style="--weeks:${weeks}">${monthLabels}${weekdayLabels}${cells}</div></div><div class="heatmap-legend"><span>Less</span>${[0, 1, 2, 3, 4].map(level => `<span class="heatmap-swatch heat-${level}" title="${['No estimated duration', 'Up to 1 hour', 'Over 1 to 3 hours', 'Over 3 to 6 hours', 'Over 6 hours'][level]}"></span>`).join('')}<span>More</span></div><p class="review-help">Colors show estimated daily duration. Outlined squares have records without duration.</p><p class="sr-only">Select a square to review its week and day. Use the arrow keys to move between days in the heatmap.</p></section>`;
+}
+
+function selectedHabits() {
+  const key = habitKey();
+  if (temporaryHabits.has(key)) return temporaryHabits.get(key);
+  if (!key) return new Set();
+  try {
+    const ids = JSON.parse(localStorage.getItem(key));
+    return new Set(Array.isArray(ids) ? ids : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function renderHabits(days) {
+  const rows = habitRows(state(), selectedHabits(), days);
+  const action = state().cards.length
+    ? `<button class="subtle-button" data-action="edit-habits">${rows.length ? 'Edit habits' : 'Choose cards'}</button>`
+    : '<button class="subtle-button" data-view="cards">Create cards</button>';
+  const heading = `<div class="section-heading"><h2 id="habits-title">Daily habits</h2>${action}</div>`;
+  if (!rows.length) return `<section class="insight-card habits" aria-labelledby="habits-title">${heading}<p class="field-help">Track your routine here. Recording a card checks it off for the day.</p></section>`;
+
+  const today = dateKey();
+  const summary = days.some(({ day }) => day === today)
+    ? `${rows.filter(row => row.done.has(today)).length}/${rows.length} today` : 'Habit';
+  const headers = days.map(({ day }) => `<th scope="col"${day === today ? ' class="is-today" aria-current="date"' : ''}><time datetime="${day}" aria-label="${dayLabel(day)}">${weekdayFormatter.format(new Date(`${day}T12:00:00`))}</time></th>`).join('');
+  const body = rows.map(({ card, done }) => {
+    const cells = days.map(({ day }) => {
+      const future = day > today;
+      const checked = !future && done.has(day);
+      const label = future ? 'Upcoming' : checked ? 'Recorded' : 'Not recorded';
+      return `<td${day === today ? ' class="is-today"' : ''} title="${escapeHTML(card.name)} · ${dayLabel(day)}: ${label}"><span class="habit-mark${checked ? ' is-done' : future ? ' is-future' : ''}">${checked ? icon('check') : ''}<span class="sr-only">${label}</span></span></td>`;
+    }).join('');
+    return `<tr class="${escapeHTML(card.color)}"><th scope="row">${escapeHTML(card.name)}</th>${cells}</tr>`;
+  }).join('');
+  return `<section class="insight-card habits" aria-labelledby="habits-title">${heading}<table class="habit-table" aria-labelledby="habits-title"><thead><tr><th scope="col">${summary}</th>${headers}</tr></thead><tbody>${body}</tbody></table></section>`;
 }
 
 function renderWeek(summary) {
@@ -468,6 +509,35 @@ function openEntryEditor(id = null, card = null) {
   const end = existing?.end ?? new Date(`${selectedDay}T${timeInput(now)}`).getTime();
   editorState = { type: 'entry', id, cardId: existing?.cardId ?? chosen.id, source: state(), isDemo: demo, original: existing ? { ...existing } : null };
   showEditor(`<form id="entry-form"><div class="entry-preview"><span class="activity-icon ${escapeHTML(chosen.color)}" id="preview-icon">${icon(chosen.icon)}</span><div><strong id="preview-name">${escapeHTML(chosen.name)}</strong><p>${existing ? 'Changes apply to this record.' : 'An approximate time is enough.'}</p></div></div>${!existing ? `<div class="form-field"><label for="entry-card">Activity</label><select id="entry-card" name="cardId">${state().cards.map(item => `<option value="${escapeHTML(item.id)}" ${item.id === chosen.id ? 'selected' : ''}>${escapeHTML(item.name)}</option>`).join('')}<option value="__once__" ${chosen.id === '__once__' ? 'selected' : ''}>One-time activity</option></select></div><div class="form-field" id="oneoff-field" ${chosen.id !== '__once__' ? 'hidden' : ''}><label for="oneoff-name">Activity name</label><input id="oneoff-name" name="oneoffName" maxlength="32" placeholder="For example, visiting an exhibition" ${chosen.id === '__once__' ? 'required' : ''}></div>` : ''}<div class="field-row"><div class="form-field"><label for="entry-date">${chosen.duration === null ? 'Date' : 'End date'}</label><input id="entry-date" name="date" type="date" value="${dateKey(end)}" max="${dateKey()}" required></div><div class="form-field"><label for="entry-time">${chosen.duration === null ? 'Approximate time' : 'Approximate end time'}</label><input id="entry-time" name="time" type="time" value="${timeInput(end)}" required></div></div>${durationFields(existing ? existing.duration : chosen.duration)}<div class="form-field"><label for="entry-note">Note <span class="field-help">(optional)</span></label><textarea id="entry-note" name="note" maxlength="500" rows="2" placeholder="What would you like to remember?">${escapeHTML(existing?.note || '')}</textarea></div><p class="form-error" id="form-error" role="alert" hidden></p><div class="sheet-actions">${existing ? `<button type="button" class="delete-button" data-action="delete-entry" aria-label="Delete this record">${icon('trash')}</button>` : ''}<button class="primary-button" type="submit">${icon('check')}${existing ? 'Save record' : 'Record activity'}</button></div></form>`, existing ? 'Edit record' : 'Add a past activity', 'Edit a recorded activity.');
+}
+
+function openHabitEditor() {
+  if (!canChangeRecords()) return;
+  const selected = selectedHabits();
+  const choices = state().cards.map(card => `<label class="habit-choice"><span class="activity-icon ${escapeHTML(card.color)}">${icon(card.icon)}</span><span>${escapeHTML(card.name)}</span><input type="checkbox" name="habit" value="${escapeHTML(card.id)}"${selected.has(card.id) ? ' checked' : ''}></label>`).join('');
+  const scope = demo ? 'Your selection resets when you leave this guest session.' : 'Your selection is saved in this browser for this account.';
+  showEditor(`<form id="habit-form"><p class="field-help">Choose the cards to check off automatically when you record them. ${scope}</p><div class="habit-choices">${choices}</div><div class="sheet-actions"><button class="primary-button" type="submit">${icon('check')} Save habits</button></div></form>`, 'Daily habits', 'Choose the cards to track in Review.');
+}
+
+function saveHabits(form) {
+  if (!canChangeRecords()) return;
+  const checked = new Set([...form.querySelectorAll('input:checked')].map(input => input.value));
+  const ids = state().cards.filter(card => checked.has(card.id)).map(card => card.id);
+  const key = habitKey();
+  let temporary = false;
+  if (demo) temporaryHabits.set(key, new Set(ids));
+  else {
+    try {
+      localStorage.setItem(key, JSON.stringify(ids));
+      temporaryHabits.delete(key);
+    } catch {
+      temporaryHabits.set(key, new Set(ids));
+      temporary = true;
+    }
+  }
+  closeEditor();
+  render();
+  if (temporary) showToast('Browser storage is unavailable. Your habit selection will reset on reload.');
 }
 
 function openCardEditor(id = null) {
@@ -630,6 +700,7 @@ document.addEventListener('click', event => {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
   else if (button.dataset.action === 'backfill') openEntryEditor();
+  else if (button.dataset.action === 'edit-habits') openHabitEditor();
   else if (button.dataset.action === 'new-card') openCardEditor();
   else if (button.dataset.action === 'delete-entry') deleteItem('entry');
   else if (button.dataset.action === 'delete-card') deleteItem('card');
@@ -647,6 +718,7 @@ document.addEventListener('click', event => {
 
 document.addEventListener('submit', event => {
   if (event.target.id === 'entry-form') { event.preventDefault(); saveEntry(event.target); }
+  if (event.target.id === 'habit-form') { event.preventDefault(); saveHabits(event.target); }
   if (event.target.id === 'card-form') { event.preventDefault(); saveCard(event.target); }
 });
 
@@ -745,6 +817,11 @@ window.addEventListener('hashchange', () => {
   if (VIEWS.some(item => item.id === id)) { view = id; render(); }
 });
 window.addEventListener('storage', event => {
+  if (!demo && account.user && event.key === habitKey()) {
+    temporaryHabits.delete(event.key);
+    if (view === 'insights') render();
+    return;
+  }
   if (event.key !== STORAGE_KEY || !event.newValue || !account.user || demo) return;
   const updated = loadState();
   if (storageAvailable) {
