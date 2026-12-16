@@ -140,6 +140,26 @@ test('Launchers apply their own mask to opaque artwork, separate from rounded fa
   await readIcon('dist/apple-touch-icon.png', 180, 2);
 });
 
+test('The optional dark install page changes only the Apple touch icon and works offline.', async () => {
+  const html = await readFile(new URL('../dist/index.html', import.meta.url), 'utf8');
+  const dark = await readFile(new URL('../dist/install-dark.html', import.meta.url), 'utf8');
+  const touch = dark.match(/rel="apple-touch-icon" href="(apple-touch-icon-dark\.png\?v=[^"]+)" sizes="180x180"/)?.[1];
+  assert.ok(touch);
+  assert.equal(dark.replace('apple-touch-icon-dark.png', 'apple-touch-icon.png'), html);
+  assert.match(dark, /rel="manifest" href="manifest\.webmanifest"/);
+  const lightPng = await readIcon('dist/apple-touch-icon.png', 180, 2);
+  const darkPng = await readIcon('dist/apple-touch-icon-dark.png', 180, 2);
+  assert.ok(!darkPng.equals(lightPng));
+  const app = await worker();
+  await app.dispatch('install');
+  for (const file of ['install-dark.html', touch]) {
+    const request = new Request('https://example.com/app/' + file);
+    const response = await app.dispatch('fetch', { request });
+    assert.equal(await response.text(), 'https://example.com/app/' + file.split('?')[0]);
+  }
+  assert.equal(app.fetched.length, 0);
+});
+
 test('The browser and in-app icon use the system appearance.', async () => {
   const svg = await readFile(new URL('../dist/favicon.svg', import.meta.url), 'utf8');
   const html = await readFile(new URL('../dist/index.html', import.meta.url), 'utf8');
