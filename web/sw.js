@@ -1,4 +1,4 @@
-const CACHE_NAME = 'daily-karte-shell-20261216-dark-install';
+const CACHE_NAME = 'daily-karte-shell-20261216-ios-header-dark-install';
 const SHELL_FILES = [
   './', './index.html', './install-dark.html', './app.js', './model.js', './icons.js', './account.js',
   './schema.js', './cloud.js', './sync-state.js', './site-config.js', './pwa.js',
