@@ -42,6 +42,7 @@ for (const [file, svg, size, opaque] of [
   ['apple-touch-icon.png', touch(light), 180, true],
   ['apple-touch-icon-dark.png', touch(dark), 180, true],
   ['icon-1024.png', fullBleed(light), 1024, true],
+  ...[192, 512, 1024].map(size => ['icon-dark-' + size + '.png', fullBleed(dark), size, true]),
   ['icon-192.png', light, 192],
   ['icon-512.png', light, 512],
 ]) await save(file, await render(svg, size, opaque));
