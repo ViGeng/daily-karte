@@ -2,15 +2,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { startAppExperience } from '../dist/pwa.js';
 
-function surface({ local = false, optIn = false, ios = false, standalone = false, offline = false, registrationError = false } = {}) {
+function surface({ local = false, optIn = false, ios = false, standalone = false, appleStandalone, offline = false, registrationError = false } = {}) {
   const events = target => Object.assign(target, {
     handlers: new Map(),
     addEventListener(type, handler) { this.handlers.set(type, handler); },
     dispatch(type, event = {}) { return this.handlers.get(type)?.(event); },
   });
   const nodes = new Map();
+  const attributes = new Set();
   const doc = {
     readyState: 'complete',
+    documentElement: {
+      toggleAttribute(name, enabled) {
+        if (enabled) attributes.add(name);
+        else attributes.delete(name);
+      },
+    },
     querySelector(selector) {
       if (!nodes.has(selector)) nodes.set(selector, events({
         hidden: true, textContent: '', attributes: {},
@@ -35,6 +42,7 @@ function surface({ local = false, optIn = false, ios = false, standalone = false
   const navigator = {
     onLine: !offline,
     userAgent: ios ? 'iPhone' : 'Chrome',
+    standalone: appleStandalone,
     serviceWorker: events({
       controller: {},
       async register(...args) {
@@ -47,7 +55,7 @@ function surface({ local = false, optIn = false, ios = false, standalone = false
   let blocker = '';
   const ready = startAppExperience({ browser, doc, navigator, address, reloadBlocker: () => blocker });
   return {
-    browser, doc, navigator, address, registrations, registration, worker, messages, media, ready,
+    browser, doc, navigator, address, registrations, registration, worker, messages, media, ready, attributes,
     get: selector => doc.querySelector(selector),
     block: message => { blocker = message; },
     reloads: () => reloads,
@@ -85,6 +93,25 @@ test('Safari receives home-screen instructions and installed windows hide instal
   const installed = surface({ standalone: true });
   await installed.ready;
   assert.equal(installed.get('#install-app').hidden, true);
+});
+
+test('Extra header clearance is limited to standalone iOS windows.', async () => {
+  const marker = 'data-ios-standalone';
+  const safari = surface({ ios: true, appleStandalone: false });
+  const homeScreen = surface({ ios: true, appleStandalone: true });
+  const otherPWA = surface({ standalone: true });
+  const dockApp = surface({ standalone: true, appleStandalone: true });
+  await Promise.all([safari.ready, homeScreen.ready, otherPWA.ready, dockApp.ready]);
+  assert.equal(safari.attributes.has(marker), false);
+  assert.equal(homeScreen.attributes.has(marker), true);
+  assert.equal(otherPWA.attributes.has(marker), false);
+  assert.equal(dockApp.attributes.has(marker), false);
+  safari.media.matches = true;
+  safari.media.dispatch('change');
+  assert.equal(safari.attributes.has(marker), true);
+  safari.media.matches = false;
+  safari.media.dispatch('change');
+  assert.equal(safari.attributes.has(marker), false);
 });
 
 test('Connectivity notices follow offline and online events.', async () => {

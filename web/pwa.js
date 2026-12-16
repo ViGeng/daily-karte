@@ -22,7 +22,9 @@ export function startAppExperience({
   let requestedUpdate = false;
 
   const refreshInstall = () => {
-    installButton.hidden = !secure || isStandalone();
+    const installed = Boolean(isStandalone());
+    doc.documentElement?.toggleAttribute('data-ios-standalone', ios && installed);
+    installButton.hidden = !secure || installed;
     if (installButton.hidden) help.hidden = true;
   };
   const showInstallHelp = () => {
