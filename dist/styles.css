@@ -364,6 +364,10 @@ p.field-help { margin-top: 8px; }
   .entry-card > .activity-icon { width: 30px; height: 30px; }
   .entry-edit { width: 28px; }
 }
+@media (max-width: 740px) and (orientation: portrait) {
+  /* The installed iOS status-bar blur can extend below the reported inset. */
+  :root[data-ios-standalone] .topbar { padding-top: calc(max(4px, env(safe-area-inset-top, 0px)) + 16px); }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
