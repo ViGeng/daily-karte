@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>DailyKarte</title>
+  <defs>
+    <!-- Only unmasked surfaces need a silhouette. Installers supply their own. -->
+    <path id="silhouette" d="M22 0h20C58 0 64 6 64 22v20c0 16-6 22-22 22H22C6 64 0 58 0 42V22C0 6 6 0 22 0Z"/>
+    <clipPath id="frame">
+      <use href="#silhouette"/>
+    </clipPath>
+  </defs>
+  <style>
+    #background { fill: #141414; }
+    #outline { stroke: #494949; }
+    #tiles { fill: #ffffff; }
+  </style>
+  <g clip-path="url(#frame)">
+    <rect id="background" width="64" height="64" fill="#ffffff"/>
+    <use id="outline" href="#silhouette" fill="none" stroke="#c9c9c9" stroke-width="2"/>
+  </g>
+  <g id="tiles" fill="#141414">
+    <rect x="14" y="14" width="16" height="16" rx="4"/>
+    <rect x="34" y="14" width="16" height="16" rx="4"/>
+    <rect x="14" y="34" width="16" height="16" rx="4"/>
+    <rect x="34" y="34" width="16" height="16" rx="4"/>
+  </g>
+</svg>

@@ -1,7 +1,7 @@
 // Web-only artwork build, independent of the app and its normal install:
 // npm install --prefix .artifacts/icons --ignore-scripts --no-save sharp@0.34.5
 // node scripts/render-icons.mjs && npm run build:web
-// Validate the checked-in web source PNG/ICO files with --check.
+// Validate the checked-in Web icon variants with --check.
 import { Buffer } from 'node:buffer';
 import { readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -12,12 +12,19 @@ const check = process.argv.includes('--check');
 const sharp = createRequire(new URL('.artifacts/icons/package.json', root))('sharp');
 const source = await readFile(new URL('favicon.svg', web), 'utf8');
 const light = source.replace(/<style>[\s\S]*?<\/style>/, '');
+// Older WebKit does not always pass the page's appearance to an external SVG.
+const dark = source.replace(/<style>\s*@media \(prefers-color-scheme: dark\)\s*\{\n([\s\S]*?)\n\s*\}\s*<\/style>/,
+  (_, rules) => '<style>\n' + rules.replace(/^  /gm, '') + '\n  </style>');
+if (dark === source) throw new Error('Expected the SVG dark appearance rules.');
 // Let iOS, macOS and other maskable launchers apply their own corner shape.
 const fullBleed = light.replace(' clip-path="url(#frame)"', '').replace(/<use id="outline"[^>]*\/>/, '');
 
-function render(svg, size) {
+// This PNG is only for iOS's rounded Web Clip, not the circular maskable safe area.
+const touch = fullBleed.replace('<g id="tiles"', '<g id="tiles" transform="translate(32 32) scale(1.18) translate(-32 -32)"');
+
+function render(svg, size, opaque = false) {
   const image = sharp(Buffer.from(svg), { density: 1152 }).resize(size);
-  if (svg === fullBleed) image.removeAlpha();
+  if (opaque) image.removeAlpha();
   return image.png({ compressionLevel: 9 }).toBuffer();
 }
 
@@ -29,12 +36,14 @@ async function save(name, bytes) {
   }
 }
 
-for (const [file, svg, size] of [
-  ['apple-touch-icon.png', fullBleed, 180],
-  ['icon-1024.png', fullBleed, 1024],
+await save('favicon-dark.svg', Buffer.from(dark));
+
+for (const [file, svg, size, opaque] of [
+  ['apple-touch-icon.png', touch, 180, true],
+  ['icon-1024.png', fullBleed, 1024, true],
   ['icon-192.png', light, 192],
   ['icon-512.png', light, 512],
-]) await save(file, await render(svg, size));
+]) await save(file, await render(svg, size, opaque));
 
 // The ICO directory points to PNG frames, one for each size advertised in HTML.
 const sizes = [16, 32, 48];

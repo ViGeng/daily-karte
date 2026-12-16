@@ -10,11 +10,12 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="DailyKarte">
   <title>DailyKarte · Your day, recorded</title>
-  <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
+  <link rel="icon" href="favicon.ico?v=20261216-four-tiles" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="favicon.svg?v=20261216-four-tiles" type="image/svg+xml" sizes="any">
+  <link rel="icon" href="favicon-dark.svg?v=20261216-four-tiles" type="image/svg+xml" sizes="any" media="(prefers-color-scheme: dark)">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261216-four-tiles" sizes="180x180">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=20261215-habits">
+  <link rel="stylesheet" href="styles.css?v=20261216-four-tiles">
   <script type="module" src="app.js?v=20261215-habits"></script>
 </head>
 <body>
@@ -26,7 +27,7 @@
     <div class="update-notice" id="update-notice" hidden><p id="update-status" role="status">A new version is ready.</p><button class="subtle-button" id="update-app">Update app</button></div>
   </aside>
   <main class="login-screen" id="login-screen" aria-labelledby="login-title">
-    <header class="login-header"><a class="brand" href="#login" aria-label="DailyKarte home"><img src="favicon.svg" width="30" height="30" alt="">DailyKarte</a></header>
+    <header class="login-header"><a class="brand" href="#login" aria-label="DailyKarte home"><picture class="brand-mark"><source media="(prefers-color-scheme: dark)" srcset="favicon-dark.svg?v=20261216-four-tiles"><img src="favicon.svg?v=20261216-four-tiles" width="30" height="30" alt=""></picture>DailyKarte</a></header>
     <section class="login-panel">
       <h1 id="login-title" tabindex="-1">Remember your day.</h1>
       <p class="login-description">Tap an activity card to record what you just finished.</p>
@@ -38,7 +39,7 @@
   </main>
   <div class="app-shell" id="workspace" hidden>
     <aside class="sidebar">
-      <a class="brand" href="#today" aria-label="DailyKarte home"><img src="favicon.svg" width="30" height="30" alt="">DailyKarte</a>
+      <a class="brand" href="#today" aria-label="DailyKarte home"><picture class="brand-mark"><source media="(prefers-color-scheme: dark)" srcset="favicon-dark.svg?v=20261216-four-tiles"><img src="favicon.svg?v=20261216-four-tiles" width="30" height="30" alt=""></picture>DailyKarte</a>
       <nav class="desktop-nav" aria-label="Main navigation" id="desktop-nav"></nav>
     </aside>
     <div class="main-shell">

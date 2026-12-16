@@ -3,7 +3,7 @@ import { access, copyFile, mkdir, readFile } from 'node:fs/promises';
 const check = process.argv.includes('--check');
 const files = [
   'app.js', 'habits.js', 'account.js', 'cloud.js', 'icons.js', 'index.html', 'styles.css',
-  'pwa.js', 'sw.js', 'manifest.webmanifest', 'favicon.svg', 'favicon.ico',
+  'pwa.js', 'sw.js', 'manifest.webmanifest', 'favicon.svg', 'favicon-dark.svg', 'favicon.ico',
   'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-1024.png',
 ];
 await mkdir(new URL('../dist/', import.meta.url), { recursive: true });

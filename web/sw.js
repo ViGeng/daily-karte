@@ -1,10 +1,10 @@
-const CACHE_NAME = 'daily-karte-shell-20261215-habits-monochrome-icons';
+const CACHE_NAME = 'daily-karte-shell-20261216-four-tile-icons';
 const SHELL_FILES = [
   './', './index.html', './app.js', './model.js', './icons.js', './account.js',
   './schema.js', './cloud.js', './sync-state.js', './site-config.js', './pwa.js',
   './activity-icons.js', './account-core.js', './firebase-session.js',
   './habits.js',
-  './styles.css', './manifest.webmanifest', './favicon.svg', './favicon.ico',
+  './styles.css', './manifest.webmanifest', './favicon.svg', './favicon-dark.svg', './favicon.ico',
   './apple-touch-icon.png', './icon-192.png', './icon-512.png', './icon-1024.png',
 ];
 const root = new URL('./', self.location.href);
