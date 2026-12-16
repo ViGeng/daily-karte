@@ -115,9 +115,12 @@ async function readIcon(path, size, colorType) {
 
 test('Launchers apply their own mask to opaque artwork, separate from rounded fallback icons.', async () => {
   const manifest = JSON.parse(await readFile(new URL('../dist/manifest.webmanifest', import.meta.url), 'utf8'));
+  assert.equal(manifest.id, './');
   assert.equal(manifest.display, 'standalone');
   assert.equal(manifest.scope, './');
   assert.equal(manifest.start_url, './#today');
+  assert.equal(manifest.background_color, '#ffffff');
+  assert.equal(manifest.theme_color, '#ffffff');
   const app = await worker();
   await app.dispatch('install');
   for (const [size, purpose] of [[192, 'any'], [512, 'any'], [1024, 'maskable']]) {
@@ -128,7 +131,12 @@ test('Launchers apply their own mask to opaque artwork, separate from rounded fa
     assert.ok(app.cached.has('https://example.com/app/' + icon.src));
   }
   const html = await readFile(new URL('../dist/index.html', import.meta.url), 'utf8');
-  assert.match(html, /rel="apple-touch-icon" href="apple-touch-icon\.png" sizes="180x180"/);
+  const touch = html.match(/rel="apple-touch-icon" href="(apple-touch-icon\.png\?v=[^"]+)" sizes="180x180"/)?.[1];
+  assert.ok(touch, 'missing the revisioned Apple touch PNG link');
+  const request = new Request('https://example.com/app/' + touch);
+  const response = await app.dispatch('fetch', { request });
+  assert.equal(await response.text(), 'https://example.com/app/apple-touch-icon.png');
+  assert.equal(app.fetched.length, 0);
   await readIcon('dist/apple-touch-icon.png', 180, 2);
 });
 
@@ -136,6 +144,15 @@ test('The browser and in-app icon use the system appearance.', async () => {
   const svg = await readFile(new URL('../dist/favicon.svg', import.meta.url), 'utf8');
   const html = await readFile(new URL('../dist/index.html', import.meta.url), 'utf8');
   assert.match(svg, /prefers-color-scheme:\s*dark/);
-  assert.match(html, /rel="icon" href="favicon\.svg" type="image\/svg\+xml"/);
-  assert.match(html, /<img src="favicon\.svg"[^>]+alt="">/);
+  assert.equal(svg.match(/<rect [^>]+width="16" height="16" rx="4"\/>/g)?.length, 4);
+  assert.equal(svg.match(/<path\b/g)?.length, 1, 'only the rounded outer silhouette needs a path');
+  assert.match(html, /rel="icon" href="favicon\.svg\?v=[^"]+" type="image\/svg\+xml"/);
+  assert.match(html, /rel="icon" href="favicon-dark\.svg\?v=[^"]+"[^>]+media="\(prefers-color-scheme: dark\)"/);
+  assert.match(html, /<source media="\(prefers-color-scheme: dark\)" srcset="favicon-dark\.svg\?v=[^"]+">/);
+  assert.match(html, /<img src="favicon\.svg\?v=[^"]+"[^>]+alt="">/);
+  const dark = await readFile(new URL('../dist/favicon-dark.svg', import.meta.url), 'utf8');
+  assert.doesNotMatch(dark, /@media/);
+  assert.match(dark, /#background\s+\{ fill: #141414; \}/);
+  assert.match(dark, /#tiles\s+\{ fill: #ffffff; \}/);
+  assert.deepEqual(dark.match(/<rect [^>]+width="16" height="16" rx="4"\/>/g), svg.match(/<rect [^>]+width="16" height="16" rx="4"\/>/g));
 });

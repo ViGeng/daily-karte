@@ -59,6 +59,7 @@ svg { flex-shrink: 0; }
 .skip-link { position: fixed; top: -100px; left: 16px; z-index: 100; padding: 12px; background: var(--green); color: var(--on-green); }
 .skip-link:focus { top: 12px; }
 .brand { display: flex; align-items: center; gap: 9px; font-size: 23px; font-weight: 650; letter-spacing: -.8px; }
+.brand-mark img { display: block; }
 .app-shell { min-height: 100vh; }
 html { scrollbar-gutter: stable; }
 body:has(dialog[open]) { overflow: hidden; }
