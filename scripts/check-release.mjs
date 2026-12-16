@@ -81,7 +81,9 @@ const allowed = new Set([
   'raycast/tests/presentation.test.ts',
   'raycast/tests/calendar.test.ts',
   'raycast/tests/session.test.ts',
-  'scripts/render-icons.mjs', 'web/icon-1024.png', 'dist/icon-1024.png',
+  'scripts/render-icons.mjs', 'web/icon-1024.png', 'dist/icon-1024.png', 'dist/manifest-dark.webmanifest',
+  'web/icon-dark-192.png', 'web/icon-dark-512.png', 'web/icon-dark-1024.png',
+  'dist/icon-dark-192.png', 'dist/icon-dark-512.png', 'dist/icon-dark-1024.png',
 ]);
 const skipped = new Set(['.git', 'node_modules', '.artifacts']);
 const patterns = [
@@ -120,6 +122,7 @@ async function inspect(directory, relative = '') {
       continue;
     }
     found.add(name);
+    if (/^(web|dist)\/icon-dark-(192|512|1024)\.png$/.test(name)) continue;
     if (['web/favicon.ico', 'web/apple-touch-icon.png', 'web/icon-192.png', 'web/icon-512.png', 'raycast/assets/icon.png', 'raycast/metadata/daily-karte-1.png', 'raycast/metadata/daily-karte-2.png', 'raycast/metadata/daily-karte-3.png', 'docs/login.jpg', 'dist/favicon.ico', 'dist/apple-touch-icon.png', 'dist/icon-192.png', 'dist/icon-512.png', 'web/icon-1024.png', 'dist/icon-1024.png', 'web/apple-touch-icon-dark.png', 'dist/apple-touch-icon-dark.png'].includes(name)) continue;
     const source = await readFile(absolute, 'utf8');
     for (const [index, line] of source.split('\n').entries()) {
