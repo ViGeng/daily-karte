@@ -91,6 +91,8 @@ const patterns = [
   ['JWT credential', /\beyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{15,}\b/],
   ['literal secret', /\b(?:api[_-]?key|access[_-]?token|client[_-]?secret|password)\s*[:=]\s*["'][A-Za-z0-9+/=_-]{16,}["']/i],
 ];
+const productionProject = ['daily', 'karte'].join('');
+const authorBinding = new RegExp(`\\b${productionProject}\\b`);
 const findings = [];
 const found = new Set();
 
@@ -126,7 +128,9 @@ async function inspect(directory, relative = '') {
       if (line.includes('/Users/' + 'wei/')) {
         findings.push(`${name}:${index + 1}: personal filesystem path`);
       }
-      if (!name.endsWith('.md') && name !== 'raycast/src/service.ts' && new RegExp(`\\b${['daily', 'karte'].join('')}\\b`).test(line)) {
+      // Permit only the audited workflow line setting the public Hosting target, never a shipped app binding.
+      const hostingTarget = name === '.github/workflows/ci.yml' && line === `      FIREBASE_PROJECT_ID: ${productionProject}`;
+      if (!hostingTarget && !name.endsWith('.md') && name !== 'raycast/src/service.ts' && authorBinding.test(line)) {
         findings.push(`${name}:${index + 1}: author-owned backend binding`);
       }
     }
