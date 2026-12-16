@@ -8,9 +8,9 @@ const allowed = new Set([
   'CHANGELOG.md', 'CONTRIBUTING.md', 'FIREBASE_SETUP.md', 'LICENSE', 'README.md',
   'SECURITY.md', 'THIRD_PARTY_NOTICES.md', 'eslint.config.mjs', 'firebase.json',
   'firestore.indexes.json', 'firestore.rules', 'package-lock.json', 'package.json',
-  'dist/account.js', 'dist/app.js', 'dist/apple-touch-icon.png', 'dist/cloud.js',
+  'dist/account.js', 'dist/app.js', 'dist/apple-touch-icon.png', 'dist/apple-touch-icon-dark.png', 'dist/cloud.js',
   'dist/favicon.ico', 'dist/favicon.svg', 'dist/favicon-dark.svg', 'dist/icons.js',
-  'dist/index.html', 'dist/model.js', 'dist/schema.js', 'dist/site-config.js',
+  'dist/index.html', 'dist/install-dark.html', 'dist/model.js', 'dist/schema.js', 'dist/site-config.js',
   'dist/styles.css', 'dist/sync-state.js', 'docs/login.jpg',
   'dist/pwa.js', 'dist/sw.js', 'dist/manifest.webmanifest', 'dist/icon-192.png', 'dist/icon-512.png',
   'web/habits.js', 'dist/habits.js', 'tests/habits.test.mjs',
@@ -39,7 +39,7 @@ const allowed = new Set([
   'web/favicon.svg',
   'web/favicon-dark.svg',
   'web/favicon.ico',
-  'web/apple-touch-icon.png',
+  'web/apple-touch-icon.png', 'web/apple-touch-icon-dark.png',
   'web/icon-192.png',
   'web/icon-512.png',
   'web/site-config.example.js', 'web/package.json', 'web/package-lock.json', 'dist/core-release.json',
@@ -120,7 +120,7 @@ async function inspect(directory, relative = '') {
       continue;
     }
     found.add(name);
-    if (['web/favicon.ico', 'web/apple-touch-icon.png', 'web/icon-192.png', 'web/icon-512.png', 'raycast/assets/icon.png', 'raycast/metadata/daily-karte-1.png', 'raycast/metadata/daily-karte-2.png', 'raycast/metadata/daily-karte-3.png', 'docs/login.jpg', 'dist/favicon.ico', 'dist/apple-touch-icon.png', 'dist/icon-192.png', 'dist/icon-512.png', 'web/icon-1024.png', 'dist/icon-1024.png'].includes(name)) continue;
+    if (['web/favicon.ico', 'web/apple-touch-icon.png', 'web/icon-192.png', 'web/icon-512.png', 'raycast/assets/icon.png', 'raycast/metadata/daily-karte-1.png', 'raycast/metadata/daily-karte-2.png', 'raycast/metadata/daily-karte-3.png', 'docs/login.jpg', 'dist/favicon.ico', 'dist/apple-touch-icon.png', 'dist/icon-192.png', 'dist/icon-512.png', 'web/icon-1024.png', 'dist/icon-1024.png', 'web/apple-touch-icon-dark.png', 'dist/apple-touch-icon-dark.png'].includes(name)) continue;
     const source = await readFile(absolute, 'utf8');
     for (const [index, line] of source.split('\n').entries()) {
       for (const [label, pattern] of patterns) {

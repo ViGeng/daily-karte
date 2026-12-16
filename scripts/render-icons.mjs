@@ -17,10 +17,10 @@ const dark = source.replace(/<style>\s*@media \(prefers-color-scheme: dark\)\s*\
   (_, rules) => '<style>\n' + rules.replace(/^  /gm, '') + '\n  </style>');
 if (dark === source) throw new Error('Expected the SVG dark appearance rules.');
 // Let iOS, macOS and other maskable launchers apply their own corner shape.
-const fullBleed = light.replace(' clip-path="url(#frame)"', '').replace(/<use id="outline"[^>]*\/>/, '');
+const fullBleed = svg => svg.replace(' clip-path="url(#frame)"', '').replace(/<use id="outline"[^>]*\/>/, '');
 
-// This PNG is only for iOS's rounded Web Clip, not the circular maskable safe area.
-const touch = fullBleed.replace('<g id="tiles"', '<g id="tiles" transform="translate(32 32) scale(1.18) translate(-32 -32)"');
+// These variants are only for iOS's rounded Web Clip, not the circular maskable safe area.
+const touch = svg => fullBleed(svg).replace('<g id="tiles"', '<g id="tiles" transform="translate(32 32) scale(1.18) translate(-32 -32)"');
 
 function render(svg, size, opaque = false) {
   const image = sharp(Buffer.from(svg), { density: 1152 }).resize(size);
@@ -39,8 +39,9 @@ async function save(name, bytes) {
 await save('favicon-dark.svg', Buffer.from(dark));
 
 for (const [file, svg, size, opaque] of [
-  ['apple-touch-icon.png', touch, 180, true],
-  ['icon-1024.png', fullBleed, 1024, true],
+  ['apple-touch-icon.png', touch(light), 180, true],
+  ['apple-touch-icon-dark.png', touch(dark), 180, true],
+  ['icon-1024.png', fullBleed(light), 1024, true],
   ['icon-192.png', light, 192],
   ['icon-512.png', light, 512],
 ]) await save(file, await render(svg, size, opaque));
