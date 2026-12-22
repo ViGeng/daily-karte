@@ -82,6 +82,7 @@ const allowed = new Set([
   'server/src/staging.ts',
   'server/src/store/index.ts',
   'server/test/access.test.ts',
+  'server/test/application.test.ts',
   'server/test/boundary.test.ts',
   'server/test/client.test.ts',
   'server/test/domain.test.ts',

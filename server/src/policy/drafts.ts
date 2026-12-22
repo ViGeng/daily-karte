@@ -7,7 +7,7 @@ import { ServiceError, type Principal } from '../contracts.ts';
 import { identifier } from '../domain/index.ts';
 import { decide, MissingScope } from './index.ts';
 
-export const submission = z.strictObject({
+const submission = z.strictObject({
   cardName: z.string().min(1).max(32),
   endTime: z.iso.datetime({ offset: true }).describe('Copy the exact Berlin timestamp, including the offset.'),
   durationMinutes: z.int().min(1).max(1440).nullable(),
@@ -42,6 +42,7 @@ function check(caller: Principal) {
 
 // The host controls the human confirmation. The server enforces the identity, exact preview and retry contract.
 export class ChatDrafts {
+  readonly submission = submission;
   readonly #slots = new Map<string, Slot>();
 
   async preview(services: Services, caller: Principal, input: unknown) {

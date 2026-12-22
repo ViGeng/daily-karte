@@ -35,6 +35,12 @@ npm --prefix server run memory
 
 Run `npm --prefix server run review` in an interactive terminal to try the approval flow with disposable records. The [memory measurements](server/OPERATIONS.md#measure-process-memory) cover reads and writes at different concurrency levels.
 
+## How clients use the journal
+
+The [application interface](docs/architecture.md#add-a-journal-client) gives an authenticated host a list of operations and one way to execute them. The host chooses the storage adapter and supplies the caller. A client cannot grant itself access by adding fields to a request. The MCP adapter translates between this interface and the chat protocol.
+
+The Web application and Raycast use the same domain package directly with their own account and storage adapters. Neither client needs a running MCP server. The published MCP tag describes the deployed version. Changes on the main branch require a separate service deployment.
+
 ## Shared npm package
 
 The `daily-karte@0.1.1` package is [published on npm](https://www.npmjs.com/package/daily-karte/v/0.1.1). Its source lives in [`packages/core`](packages/core/README.md). It owns the shared activity behavior and account synchronization. It has no runtime dependencies and includes generated TypeScript declarations.

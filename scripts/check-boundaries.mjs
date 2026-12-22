@@ -6,6 +6,12 @@ const root = new URL('../', import.meta.url);
 const core = JSON.parse(await readFile(new URL('packages/core/package.json', root), 'utf8'));
 const raycast = JSON.parse(await readFile(new URL('raycast/package.json', root), 'utf8'));
 const web = JSON.parse(await readFile(new URL('web/package.json', root), 'utf8'));
+const server = JSON.parse(await readFile(new URL('server/package.json', root), 'utf8'));
+assert.equal(server.dependencies[core.name], core.version,
+  'The journal application must use the same release as the other clients.');
+const journalFiles = new Set(['application.ts', 'contracts.ts', 'domain/index.ts', 'policy/index.ts', 'policy/drafts.ts']
+  .map(name => new URL('server/src/' + name, root).href));
+const journalLibraries = new Set(['daily-karte', 'zod', 'node:crypto', 'node:util']);
 assert.equal(web.dependencies[core.name], core.version,
   'The Web dependency must match the shared core version. Update it when preparing a core release.');
 assert.equal(raycast.dependencies[core.name], core.version,
@@ -17,6 +23,7 @@ async function inspect(directory, platform) {
     if (entry.isDirectory()) {
       await inspect(new URL(`${entry.name}/`, directory), platform);
     } else if (entry.isFile() && /\.(?:js|ts|tsx)$/.test(entry.name)) {
+      if (platform === 'journal' && !journalFiles.has(url.href)) continue;
       const source = await readFile(url, 'utf8');
       const imports = [];
       const syntax = ts.createSourceFile(entry.name, source, ts.ScriptTarget.Latest, true);
@@ -40,6 +47,10 @@ async function inspect(directory, platform) {
           assert.ok(specifier.startsWith('./')
             && new URL(specifier, url).href.startsWith(new URL('packages/core/src/', root).href),
           `${url.pathname} must not depend on a platform or external runtime.`);
+        } else if (platform === 'journal') {
+          assert.ok(journalLibraries.has(specifier)
+            || (specifier.startsWith('.') && journalFiles.has(new URL(specifier, url).href)),
+          `${url.pathname} must keep the journal independent of transport, storage and sign-in adapters.`);
         } else {
           assert.ok(!specifier.includes('packages/core') && !specifier.includes('/dist/') && !specifier.includes('/web/'),
             `${url.pathname} must consume the core through its npm exports.`);
@@ -50,4 +61,5 @@ async function inspect(directory, platform) {
 }
 await inspect(new URL('packages/core/src/', root), 'core');
 await inspect(new URL('raycast/src/', root), 'raycast');
-process.stdout.write('The core and Raycast dependency boundaries passed.\n');
+await inspect(new URL('server/src/', root), 'journal');
+process.stdout.write('The core, journal and Raycast dependency boundaries passed.\n');
