@@ -3,12 +3,12 @@ import { isDeepStrictEqual } from 'node:util';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { ServiceError, type Identity, type Tool } from './contracts.ts';
 import { createTools } from './mcp.ts';
-import type { Services } from './application.ts';
+import { createJournalApplication, type Services } from './application.ts';
 import type { Resource } from './access/resource.ts';
 
 const maxBody = 32 * 1024;
 type Options = Services & {
-  tools?: readonly Tool[];
+  reviewUrl?: string;
   takeRequest?: (uid: string) => Promise<boolean>;
   staging?: { origin: string; proxyHost?: string; tools: readonly Tool[] };
 } & (
@@ -69,30 +69,23 @@ async function handle(req: IncomingMessage, res: ServerResponse, options: Option
     res.setHeader('Retry-After', String(60 - Math.floor(Date.now() / 1000) % 60));
     return reject(429);
   }
-  const { journal, approvals, clock } = options;
   const services: Services = {
-    journal, clock, approvals, signal: controller.signal,
-    reviewUrl: options.reviewUrl, audit: options.audit, drafts: options.drafts,
+    journal: options.journal, clock: options.clock, approvals: options.approvals, signal: controller.signal,
+    audit: options.audit, drafts: options.drafts, tools: options.staging?.tools ?? options.tools,
+    beforeReadResponse: options.beforeReadResponse,
   };
-  if (approvals && options.resource) {
-    // Both human review and a multi-day read can outlive the account link.
-    const revalidate = async () => {
+  if (options.approvals && options.resource) {
+    services.beforeReadResponse = async () => {
       const current = await identity.verify(req.headers.authorization);
       if (!isDeepStrictEqual(current, caller)) throw new ServiceError('DENIED');
-    };
-    services.beforeReadResponse = revalidate;
-    services.approvals = {
-      async consume(principal, review, signal) {
-        if (await approvals.consume(principal, review, signal) !== true) return false;
-        await revalidate();
-        return true;
-      },
+      await options.beforeReadResponse?.();
     };
   }
-  const enabled = options.staging?.tools ?? options.tools;
-  const handler = createMcpHandler(() => createTools(services, caller, options.resource?.insufficientScope, enabled), {
-    maxRequestBodySize: maxBody,
-  });
+  const application = createJournalApplication(services, caller);
+  const handler = createMcpHandler(
+    () => createTools(application, options.resource?.insufficientScope, options.reviewUrl),
+    { maxRequestBodySize: maxBody },
+  );
   const result = await handler.fetch(request);
   const output = Buffer.from(await result.arrayBuffer());
   result.headers.forEach((value, name) => res.setHeader(name, value));

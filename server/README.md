@@ -4,6 +4,10 @@ The [owner journal](#use-the-owner-journal) supports one configured Google accou
 
 The demo binds only to the loopback interface and uses disposable data. It has no login, so any process on the computer that can reach the demo can access its sample journal. Never send it personal records or expose it through a tunnel. The default entry point in `src/main.ts` exits before opening a socket. A [separate staging program](#isolated-staging-modes) serves only read-only samples.
 
+## Use the journal from another client
+
+An authenticated host can create a [journal application](../docs/architecture.md#add-a-journal-client) without starting HTTP or installing a new endpoint. The [adapter tests](test/application.test.ts) exercise the same operations directly and through an in-memory MCP connection. They use synthetic accounts and a fixed clock.
+
 ## Run the local checks
 
 Use Node.js 24.2 or newer and npm. Run these commands from the repository root.

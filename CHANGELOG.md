@@ -369,3 +369,9 @@ The plan was to let a connected assistant record a completed activity without re
 The release includes the Firestore aggregation index and the deployment runbook. Local tests use synthetic accounts and separate the browser review from the client prompt. The Web application and Raycast continue to consume daily-karte 0.1.1. The server has its own release tag. The release excludes local deployment records and private account information.
 
 The release checks passed with 155 server tests, 112 Web and shared core tests, and 39 Raycast tests. The hosted check covered a renewed ChatGPT connection and a successful owner report of Dot recording. Live cross-client visibility, iPhone availability and a full staging rollback exercise remain separate checks.
+
+## Journal application interface · 2026-12-22T04:05:00+01:00
+
+The plan was to let a trusted host use the journal without duplicating client permissions or depending on the MCP transport. The application now owns the available operations, their schemas and execution. Both direct callers and the MCP adapter use the same checks for a restricted host, one-time review and retry receipts. The dependency check covers all three consumers of the shared package.
+
+All 159 server tests passed with local Firestore and sign-in emulators. The direct and in-memory MCP tests covered a disabled write, a shared receipt, the Berlin week and a revoked link. This refactor does not deploy a new service.

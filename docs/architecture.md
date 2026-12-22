@@ -15,6 +15,27 @@ Daily Karte has one shared core and separate platform adapters. The Web applicat
 
 `packages/core/tests` tests the core model and synchronization calculations directly against its built modules. `tests` checks browser integration and the existing validation and account boundaries. The package release gate also installs the actual tarball into an independent JavaScript and TypeScript consumer.
 
+## Add a journal client
+
+Each application owns its operations and data. A client supplies input and presents the result. It does not choose the account, decide which permission is sufficient or construct database paths. A new interface can use the existing journal without copying the server or moving the journal to another database.
+
+For a server-side client, the trusted host verifies the identity and creates one [application](../server/src/application.ts) per request. It injects an implementation of [Journal](../server/src/contracts.ts) and the account policy. The following example illustrates how a read-only host can expose only today's totals. The host must configure the Berlin time zone and provide the verified caller and the revalidation callback.
+
+```ts
+const app = createJournalApplication({
+  journal,
+  tools: ['get_summary'],
+  beforeReadResponse: revalidateCaller,
+}, { ...verifiedCaller, summaryTodayOnly: true })
+const totals = await app.execute('get_summary', {})
+```
+
+The application exposes schemas and operation names through `app.operations`. It validates each request even if a caller skips discovery. The host's enabled operations limit what is available. The caller's scopes and policy still apply to every invocation. The host checks the account again after a review and before returning protected data. The [MCP adapter](../server/src/mcp.ts) formats descriptions, challenges and results. The HTTP handler owns request limits and identity verification.
+
+The recording host shares its draft manager across requests and enables recording only for a linked owner with the review policy. A preview never writes a record. The client presents the exact fields for confirmation. Submission rechecks the draft, and the storage adapter commits the append and receipt together. A retried submission returns the same receipt. A monthly decision applies only to its approved period. A new transport must preserve these restrictions.
+
+The [in-memory and Firestore adapters](../server/src/store/index.ts) implement the same contract. The [application tests](../server/test/application.test.ts) compare direct calls with MCP, including revoked access. The dependency check prevents these journal use cases from importing a transport, database or login implementation. No new public API is required.
+
 ## Build the Web application
 
 ```sh
@@ -56,15 +77,15 @@ An unchanged recording form retains its exact attempted result across client ins
 
 ## Change the core version deliberately
 
-The normal Web build and Raycast both use their pinned npm release. A separate local Web build supports unpublished core development. Both clients currently pin `daily-karte@0.1.1`.
+The Web build, Raycast and the journal service pin `daily-karte@0.1.1`. A separate local Web build supports unpublished core development.
 
 After a core behavior change, maintainers must complete the release and client update together.
 
 - They change the owning core source and its tests.
-- They select a new package version and update both client manifests to match it.
+- They select a new package version and update all three consumer manifests to match it.
 - They build the Web output and run the repository and package checks.
 - They publish the new core version using the release guide.
-- They reinstall both clients' dependencies and commit their updated registry lockfiles before distribution.
+- They reinstall each consumer's dependencies and commit the updated registry lockfiles before distribution.
 
 The version check detects mismatched client manifests. It cannot make an older, already installed client update automatically. Each distributed client keeps the behavior of its installed package version until it is upgraded. An unpublished local core change is not yet shared with that client.
 
