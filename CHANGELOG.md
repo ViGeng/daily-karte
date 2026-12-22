@@ -375,3 +375,9 @@ The release checks passed with 155 server tests, 112 Web and shared core tests, 
 The plan was to let a trusted host use the journal without duplicating client permissions or depending on the MCP transport. The application now owns the available operations, their schemas and execution. Both direct callers and the MCP adapter use the same checks for a restricted host, one-time review and retry receipts. The dependency check covers all three consumers of the shared package.
 
 All 159 server tests passed with local Firestore and sign-in emulators. The direct and in-memory MCP tests covered a disabled write, a shared receipt, the Berlin week and a revoked link. This refactor does not deploy a new service.
+
+## Recording across journal clients · 2026-12-22T04:08:45+01:00
+
+The plan was to make recording testable without mounting a browser view or a Raycast form. The browser now plans each change before mutating its account state. The Raycast adapter keeps the original write attempt for an unchanged draft and rejects a different account or project. Both use the same published model. The offline shell includes the browser planner.
+
+All 116 Web and package tests and 43 Raycast tests passed. The cross-client check compared a timed activity and an event with no duration on a clock-change day. All three clients agreed on the activity fields and daily totals. The in-memory host also rejected an overlap and recovered the original receipt on retry. The tests did not access a live account.

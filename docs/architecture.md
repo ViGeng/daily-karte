@@ -36,6 +36,25 @@ The recording host shares its draft manager across requests and enables recordin
 
 The [in-memory and Firestore adapters](../server/src/store/index.ts) implement the same contract. The [application tests](../server/test/application.test.ts) compare direct calls with MCP, including revoked access. The dependency check prevents these journal use cases from importing a transport, database or login implementation. No new public API is required.
 
+## Verify a recording across clients
+
+The [browser planner](../web/recording.js) reads an account snapshot and returns a proposed change. The view applies that change only after validation. The planner retains historical names and creation times during edits. The [Raycast form adapter](../raycast/src/lib/forms.ts) binds its candidate to the original account and project. A retry of the same input retains its ID and the original write attempt. Both adapters delegate activity creation to the published package. The browser uses its local snapshot for merging. Raycast checks storage versions when committing a merge.
+
+The hosted journal uses the same activity model, but its owner policy permits appends only. An assistant cannot implicitly replace a nearby record. An overlapping timed entry on the same card and ending day requires a correction. The host chooses the policy before a client submits input.
+
+To test after installing each consumer's locked dependencies, run the following commands with Node.js 24.2 or newer.
+
+```sh
+npm ci --ignore-scripts
+npm --prefix web ci --ignore-scripts
+npm --prefix raycast ci --ignore-scripts
+npm --prefix server ci --ignore-scripts
+npm run build:web
+npm run check:clients
+```
+
+The check compares fields and day totals for a timed activity and an event with no duration on a Berlin clock-change day. It exercises the journal preview, repeat submission and overlap protection against an in-memory store. It calls the Raycast form and presentation functions directly. It does not sign in, send a request to Firestore or launch a native application.
+
 ## Build the Web application
 
 ```sh

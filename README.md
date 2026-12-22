@@ -41,6 +41,8 @@ The [application interface](docs/architecture.md#add-a-journal-client) gives an 
 
 The Web application and Raycast use the same domain package directly with their own account and storage adapters. Neither client needs a running MCP server. The published MCP tag describes the deployed version. Changes on the main branch require a separate service deployment.
 
+The [cross-client check](docs/architecture.md#verify-a-recording-across-clients) uses the Web planner, Raycast form and journal application with synthetic activities. Run `npm run check:clients` after installing the three clients and building the Web output. The check compares record fields and totals without opening a personal journal.
+
 ## Shared npm package
 
 The `daily-karte@0.1.1` package is [published on npm](https://www.npmjs.com/package/daily-karte/v/0.1.1). Its source lives in [`packages/core`](packages/core/README.md). It owns the shared activity behavior and account synchronization. It has no runtime dependencies and includes generated TypeScript declarations.
