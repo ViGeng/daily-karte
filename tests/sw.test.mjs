@@ -57,7 +57,7 @@ test('The offline shell installs fully and serves navigation and revisioned modu
     const name = new URL(request.url).pathname.slice('/app/'.length);
     if (name) await readFile(new URL(`../dist/${name}`, import.meta.url));
   }
-  for (const file of ['?pwa=1', 'index.html', 'app.js?v=new', 'habits.js', 'model.js', 'pwa.js', 'styles.css?v=new']) {
+  for (const file of ['?pwa=1', 'index.html', 'app.js?v=new', 'habits.js', 'recording.js', 'model.js', 'pwa.js', 'styles.css?v=new']) {
     const response = await app.dispatch('fetch', { request: new Request(`https://example.com/app/${file}`) });
     assert.equal(response.status, 200);
     assert.match(await response.text(), /^https:\/\/example.com\/app\//);

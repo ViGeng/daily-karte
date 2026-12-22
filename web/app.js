@@ -1,4 +1,5 @@
-import { DEFAULT_CARDS, DURATION_OPTIONS, createId, dateKey, shiftDay, formatDuration, createEntry, listEntriesForDay, summarizeDay, summarizeWeek, activityDays, weekStart, weekBlockLayout, resolveEndTime, saveActivity, undoActivity } from './model.js';
+import { DEFAULT_CARDS, DURATION_OPTIONS, createId, dateKey, shiftDay, formatDuration, createEntry, listEntriesForDay, summarizeDay, summarizeWeek, activityDays, weekStart, weekBlockLayout, undoActivity } from './model.js';
+import { checkVersion, parseDuration, planRecording } from './recording.js';
 import { icon, activityIcons, isActivityIcon } from './icons.js';
 import { createAccountStore } from './account.js';
 import { isValidState } from './schema.js';
@@ -467,8 +468,7 @@ function recordCard(id) {
   if (!card) return;
   if (selectedDay !== dateKey()) return openEntryEditor(null, card);
   const targetState = state();
-  const entry = createEntry(card);
-  const change = saveActivity(targetState.entries, entry);
+  const change = planRecording(targetState, { cardId: id });
   targetState.entries = change.entries;
   persist();
   render();
@@ -476,7 +476,7 @@ function recordCard(id) {
     undo: () => {
       undoSavedActivity(targetState, change);
     },
-    edit: () => openEntryEditor(entry.id),
+    edit: () => openEntryEditor(change.entry.id),
   });
 }
 
@@ -556,46 +556,20 @@ function formError(message) {
   $('#form-error').hidden = false;
 }
 
-function checkEditorVersion(current) {
-  if (!editorState.id) return;
-  const original = editorState.original;
-  if (!current || Object.keys(original).length !== Object.keys(current).length
-    || Object.keys(original).some(key => original[key] !== current[key])) {
-    throw new Error('This item changed on another device. Your input is still here. Please close and reopen the editor to review the latest version.');
-  }
-}
-
-function readDuration(form) {
-  const value = form.elements.duration.value.trim();
-  if (!value) return null;
-  const minutes = Number(value);
-  if (!Number.isInteger(minutes) || minutes <= 0 || minutes > 1440) throw new Error('Please enter a whole number from 1 to 1440 minutes, or leave it blank.');
-  return minutes;
-}
-
 function saveEntry(form) {
   try {
-    const source = editorState.source;
-    const duration = readDuration(form);
-    const date = form.elements.date.value;
-    const time = form.elements.time.value;
-    const existing = source.entries.find(item => item.id === editorState.id);
-    checkEditorVersion(existing);
-    const end = resolveEndTime(date, time, existing?.end);
-    if (end > Date.now() + 60_000) throw new Error('Please choose a time in the past or present.');
-    const oneoff = form.elements.cardId?.value === '__once__';
-    const oneoffName = form.elements.oneoffName?.value.trim();
-    if (oneoff && !oneoffName) throw new Error('Please enter an activity name.');
-    const card = existing || (oneoff ? { id: 'oneoff:' + oneoffName, name: oneoffName, icon: 'leaf', color: 'sage' } : source.cards.find(item => item.id === form.elements.cardId?.value));
-    if (!card) throw new Error('This card no longer exists. Please choose another activity.');
-    const note = form.elements.note.value.trim();
-    const entry = createEntry({ ...card, id: existing?.cardId || card.id }, { end, duration, note });
-    if (existing) Object.assign(entry, { id: existing.id, createdAt: existing.createdAt });
-    const change = saveActivity(source.entries, entry);
+    const { source, original } = editorState;
+    const fields = form.elements;
+    const date = fields.date.value;
+    const change = planRecording(source, {
+      original, date, time: fields.time.value, duration: fields.duration.value, note: fields.note.value,
+      cardId: fields.cardId?.value, oneoffName: fields.oneoffName?.value,
+    });
+    const { entry } = change;
     source.entries = change.entries;
     selectedDay = date;
     persist(); closeEditor(); render();
-    showToast(change.merged ? `Nearby ${entry.name} records were merged.` : existing ? 'The record was updated.' : `${entry.name} was recorded.`, {
+    showToast(change.merged ? `Nearby ${entry.name} records were merged.` : original ? 'The record was updated.' : `${entry.name} was recorded.`, {
       undo: () => undoSavedActivity(source, change),
     });
   } catch (error) { formError(error.message); }
@@ -605,13 +579,13 @@ function saveCard(form) {
   try {
     const name = form.elements.name.value.trim();
     if (!name) throw new Error('Please give this card a name.');
-    const duration = readDuration(form);
+    const duration = parseDuration(form.elements.duration.value);
     const customIcon = form.elements.emoji.value.trim();
     const selectedIcon = customIcon ? `emoji:${customIcon}` : editorState.icon;
     if (!isActivityIcon(selectedIcon)) throw new Error('Please enter an emoji or a short symbol without spaces.');
     const source = editorState.source;
     const existing = source.cards.find(item => item.id === editorState.id);
-    checkEditorVersion(existing);
+    checkVersion(editorState.original, existing);
     const card = { id: existing?.id || createId(), name, duration, icon: selectedIcon, color: editorState.color };
     const before = existing ? { ...existing } : null;
     if (existing) source.cards = source.cards.map(item => item.id === card.id ? card : item);
@@ -631,7 +605,7 @@ function deleteItem(kind) {
   const index = source[list].findIndex(item => item.id === editorState.id);
   if (index < 0) return;
   const removed = source[list][index];
-  try { checkEditorVersion(removed); } catch (error) { formError(error.message); return; }
+  try { checkVersion(editorState.original, removed); } catch (error) { formError(error.message); return; }
   source[list].splice(index, 1);
   persist(); closeEditor(); render();
   showToast(kind === 'entry' ? 'The record was deleted.' : 'The card was deleted. Past records are retained.', { undo: () => {

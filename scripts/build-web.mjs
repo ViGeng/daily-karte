@@ -2,7 +2,7 @@ import { access, copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 
 const check = process.argv.includes('--check');
 const files = [
-  'app.js', 'habits.js', 'account.js', 'cloud.js', 'icons.js', 'index.html', 'styles.css',
+  'app.js', 'recording.js', 'habits.js', 'account.js', 'cloud.js', 'icons.js', 'index.html', 'styles.css',
   'pwa.js', 'sw.js', 'manifest.webmanifest', 'favicon.svg', 'favicon-dark.svg', 'favicon.ico',
   'apple-touch-icon.png', 'apple-touch-icon-dark.png', 'icon-192.png', 'icon-512.png', 'icon-1024.png',
   'icon-dark-192.png', 'icon-dark-512.png', 'icon-dark-1024.png',
