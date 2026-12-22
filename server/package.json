@@ -1,0 +1,40 @@
+{
+  "name": "daily-karte-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "demo": "TZ=Europe/Berlin node src/demo.ts",
+    "review": "TZ=Europe/Berlin node src/demo.ts --review",
+    "memory": "TZ=Europe/Berlin node test/memory.ts",
+    "test": "TZ=Europe/Berlin node --test test/*.test.ts",
+    "test:linked": "TZ=Europe/Berlin REQUIRE_LINKED_PILOT=1 node --test test/linked.test.ts test/links.test.ts test/owner.test.ts test/reports.test.ts",
+    "check": "tsc --noEmit",
+    "lint": "eslint src test",
+    "verify": "npm run check && npm run lint && npm test",
+    "timing": "TZ=Europe/Berlin node test/timing.ts",
+    "test:identity": "TZ=Europe/Berlin REQUIRE_AUTH_PILOT=1 node --test test/firebase.test.ts test/identity.test.ts test/chatgpt.test.ts test/signin.test.ts"
+  },
+  "dependencies": {
+    "@google-cloud/firestore": "9.4.1",
+    "@modelcontextprotocol/server": "2.6.0",
+    "daily-karte": "0.1.1",
+    "firebase-admin": "14.7.0",
+    "jose": "6.3.1",
+    "oidc-provider": "9.16.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
+    "@types/node": "24.19.5",
+    "@types/oidc-provider": "9.16.1",
+    "eslint": "10.17.0",
+    "tough-cookie": "6.1.1",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.77.0"
+  }
+}

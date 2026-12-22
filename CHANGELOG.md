@@ -361,3 +361,11 @@ Wei clarified that Your day must be the default. The plan was to align the insta
 Startup, resume, and guest navigation now use Your day as their shared default. The manifest and home links also point to Your day. Standalone launches that restore Cards or Review open Your day, and a personal workspace returns to the current date on a safe foreground resume. Normal browser links still select their requested view. The service-worker cache version and application revision were refreshed.
 
 All 106 Web and core tests and the release gates passed. The UI tests use simulated browser events and verify Your day for default launches and resumes. Firebase Hosting deployed the change. Public HTTP checks confirmed that the deployed manifest and startup files match the validated build, with ./#today as the launch URL and today as the shared application default. The shared core remains at version 0.1.1.
+
+## Daily Karte MCP 0.1.0 · 2026-12-22T03:51:00+01:00
+
+The plan was to let a connected assistant record a completed activity without replacing existing journal entries. The owner confirmed the in-chat recording flow in Dot. The service previews the exact details, checks the submitted values and appends once. The client controls the confirmation prompt. Monthly totals require independent approval. The service rejects historical weeks and never returns individual history rows.
+
+The release includes the Firestore aggregation index and the deployment runbook. Local tests use synthetic accounts and separate the browser review from the client prompt. The Web application and Raycast continue to consume daily-karte 0.1.1. The server has its own release tag. The release excludes local deployment records and private account information.
+
+The release checks passed with 155 server tests, 112 Web and shared core tests, and 39 Raycast tests. The hosted check covered a renewed ChatGPT connection and a successful owner report of Dot recording. Live cross-client visibility, iPhone availability and a full staging rollback exercise remain separate checks.

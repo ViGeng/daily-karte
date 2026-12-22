@@ -4,7 +4,36 @@ daily-karte is a lightweight activity-card journal for everyday life. You can re
 
 The interface uses English and follows your system's light or dark appearance. This is an early prototype. Wei has manually tested the deployed Web release and confirmed that native Raycast recording works. Broader cross-device acceptance testing remains incomplete.
 
-The Web application and shared npm core are available under the [PolyForm Noncommercial License 1.0.0](LICENSE). You may use, modify, and share it for permitted noncommercial purposes while retaining the required notices. Commercial use requires separate permission. The Web application and shared core are source-available software rather than OSI-approved open-source software. The Raycast platform code uses its separate [MIT license](raycast/LICENSE), and that license does not relicense the shared npm dependency.
+The Web application, MCP server and shared npm core are available under the [PolyForm Noncommercial License 1.0.0](LICENSE). You may use, modify, and share it for permitted noncommercial purposes while retaining the required notices. Commercial use requires separate permission. The Web application and shared core are source-available software rather than OSI-approved open-source software. The Raycast platform code uses its separate [MIT license](raycast/LICENSE), and that license does not relicense the shared npm dependency.
+
+## Daily Karte MCP 0.1.0
+
+The [owner journal](server/README.md#use-the-owner-journal) connects one configured Firebase account. The [deployed Cloud Run service](server/OPERATIONS.md#owner-journal-deployment-checks) supports chat previews and renewable connections. If you connected before this update, reconnect once and refresh the tool list. Check that the client offers both `preview_activity` and `record_activity`.
+
+If an existing conversation still asks you to open the review page for a new activity, start a fresh conversation after the tool refresh. The preview tool resolves the details before the client asks for confirmation. Daily totals and calendar reports require the [Firestore index](firestore.indexes.json) described in the [deployment checks](server/OPERATIONS.md#verify-the-summary-index).
+
+The chat client can append consecutive activities on the same card without merging them. If one ends at 09:00 and the next ends at 09:30 after 30 minutes, the preview shows only those 30 minutes. If two timed entries on the same card overlap within the ending day, the server asks you to check the times and leaves the journal unchanged.
+
+- To record an activity ending today in Berlin, ask for a preview. Check the card and time details, including any note, before confirming the save in Dot or ChatGPT. Choose **Allow read-only tools** or **Always ask** to keep write prompts enabled. Automatic approval can skip the prompt. Daily Karte checks the exact preview but cannot independently verify a click. It cannot merge, edit or delete records.
+- You can list cards, check today's totals and request the current Monday through Sunday in Berlin. The service denies other weeks. For a calendar month, first open `/review` on the journal service and sign in with the same account. Each monthly report needs its own approval. Reports contain daily counts and minutes without individual entries.
+- Access lasts up to five minutes at a time. A compatible client can renew it for up to 30 days from sign-in. If the client does not renew, reconnect. You can disconnect the app or ask the operator to revoke access.
+
+The [local demo](server/README.md#try-one-capture) uses a disposable journal and supports terminal review. The [two-account local pilot](server/README.md#run-the-linked-account-pilot) tests read-only OAuth access and a separate approval API with the Firestore emulator. That pilot requires review for every weekly or monthly report. The [identity test](server/README.md#verify-firebase-login-and-oauth) adds two simulated Google sign-ins.
+
+The [ChatGPT sample](server/README.md#connect-chatgpt-to-one-sample-card) runs separately on Cloud Run. In a [signed-in ChatGPT web test](server/OPERATIONS.md#chatgpt-sample-verification), ChatGPT returned one synthetic card named **Sample reading**. Its 25 minutes are the card's default duration. The sample exposes only `list_cards`, so it cannot tell you how much time you actually spent reading today. It cannot change a journal or approve a report.
+
+The [private Cloud Run pilot](server/OPERATIONS.md#cloud-run-staging-results) passed a live MCP SDK check with one synthetic journal. It requires IAM authentication and exposes only read-only tools. The [separate OAuth fixture](server/README.md#isolated-staging-modes) has been tested on loopback. The default container command refuses startup until an operator selects a specific entry point. Neither fixture reads the signed-in journal. The iPhone connection remains unverified.
+
+The server uses its own dependency lockfile. With Node.js 24.2 or newer, run these commands from the repository root.
+
+```sh
+npm --prefix server ci --ignore-scripts
+npm --prefix server run verify
+npm --prefix server run timing
+npm --prefix server run memory
+```
+
+Run `npm --prefix server run review` in an interactive terminal to try the approval flow with disposable records. The [memory measurements](server/OPERATIONS.md#measure-process-memory) cover reads and writes at different concurrency levels.
 
 ## Shared npm package
 
@@ -202,4 +231,4 @@ You can follow [CONTRIBUTING.md](CONTRIBUTING.md) to propose a change. Please re
 
 Required Notice: Copyright (c) 2026 Wei Geng. daily-karte.
 
-The Web application and shared npm core use [PolyForm Noncommercial 1.0.0](LICENSE). The Raycast platform code uses [MIT](raycast/LICENSE). Its shared npm dependency retains the core's original license. Other software and trademarks retain their own terms, as described in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The Web application, MCP server and shared npm core use [PolyForm Noncommercial 1.0.0](LICENSE). The Raycast platform code uses [MIT](raycast/LICENSE). Its shared npm dependency retains the core's original license. Other software and trademarks retain their own terms, as described in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

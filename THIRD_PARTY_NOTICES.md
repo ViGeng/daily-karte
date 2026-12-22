@@ -1,6 +1,10 @@
 # Third-party notices
 
-The PolyForm Noncommercial license applies to the daily-karte shared core and Web application. The Raycast platform code uses MIT under `raycast/LICENSE`. Its shared dependency retains PolyForm Noncommercial, as recorded in `raycast/THIRD_PARTY_NOTICES.md`. Other components and trademarks retain their own terms.
+The PolyForm Noncommercial license applies to the daily-karte shared core, MCP server and Web application. The Raycast platform code uses MIT under `raycast/LICENSE`. Its shared dependency retains PolyForm Noncommercial, as recorded in `raycast/THIRD_PARTY_NOTICES.md`. Other components and trademarks retain their own terms.
+
+## Server dependencies
+
+The MCP service installs its own dependencies from [the server lockfile](server/package-lock.json). Each dependency retains its upstream license and notices. This source release does not distribute a container image or a copy of the installed modules.
 
 ## Firebase JavaScript SDK
 
