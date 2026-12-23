@@ -1,11 +1,9 @@
-import { createEntry, resolveEndTime, saveActivity } from './model.js';
-import { isValidEntry } from './schema.js';
+import { createId, planActivity, prepareEntry, resolveEndTime, saveActivity } from './model.js';
+import { parseDurationInput } from './schema.js';
 
 export function parseDuration(text) {
-  const value = text.trim();
-  if (!value) return null;
-  const minutes = Number(value);
-  if (!Number.isInteger(minutes) || minutes <= 0 || minutes > 1440) {
+  const minutes = parseDurationInput(text);
+  if (minutes === undefined) {
     throw new Error('Please enter a whole number from 1 to 1440 minutes, or leave it blank.');
   }
   return minutes;
@@ -34,14 +32,15 @@ export function planRecording({ cards, entries }, input, now = Date.now()) {
   const { original, date, time } = input;
   const previous = original && entries.find(item => item.id === original.id);
   checkVersion(original, previous);
-  const card = previous ? { ...previous, id: previous.cardId } : selectedCard(cards, input);
+  const target = previous ? { previous } : { card: selectedCard(cards, input), id: createId() };
   const quick = date === undefined && time === undefined && !previous;
   const end = quick ? now : resolveEndTime(date, time, previous?.end);
-  if (end > now + 60_000) throw new Error('Please choose a time in the past or present.');
-  const entry = createEntry(card, {
-    now, end, duration: quick ? undefined : parseDuration(input.duration), note: input.note?.trim(),
-  });
-  if (previous) Object.assign(entry, { id: previous.id, createdAt: previous.createdAt });
-  if (!isValidEntry(entry)) throw new Error('Please check the activity name, time, duration and note.');
-  return saveActivity(entries, entry);
+  const fields = { now, end, duration: quick ? undefined : parseDuration(input.duration), note: input.note?.trim() };
+  const prepared = prepareEntry(target, fields, 60_000);
+  if (prepared.error === 'INVALID_TIME') throw new Error('Please choose a time in the past or present.');
+  if (prepared.error) throw new Error('Please check the activity name, time, duration and note.');
+  if (previous) return saveActivity(entries, prepared.entry);
+  const change = planActivity(entries, prepared.entry, 'merge');
+  if (change.error) throw new Error('This activity could not be saved. Please try again.');
+  return change;
 }

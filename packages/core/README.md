@@ -1,6 +1,6 @@
 # daily-karte
 
-`daily-karte` provides the shared activity model and synchronization behavior for Daily Karte clients. Version 0.1.1 adds optional instant startup from a remembered account cache. It has no runtime dependencies and includes TypeScript declarations.
+`daily-karte` provides the shared activity model and synchronization behavior for Daily Karte clients. Version 0.1.2 adds duration parsing, recording validation and change planning. The package has no runtime dependencies and includes TypeScript declarations.
 
 The package owns the behavior that clients need to share.
 
@@ -17,7 +17,7 @@ Clients provide their own interface and platform integration. They also provide 
 You can install the exact core version with npm.
 
 ```sh
-npm install daily-karte@0.1.1
+npm install daily-karte@0.1.2
 ```
 
 The package uses ES modules. It supports Node.js 22 or newer and modern browsers with `Intl`, Unicode property escapes, and ES2022 support. Importing the package does not start Firebase, access storage, or make network requests.
@@ -52,6 +52,29 @@ An entry stores a historical snapshot of its activity card. Its `end` and `creat
 `saveActivity` merges chronological neighbors on the same ending local date when their card ID and historical appearance match and their intervals overlap or have a gap of at most five minutes. It retains notes and refuses merges that exceed the duration or note limit. Its result includes the prior records needed by `undoActivity`. Undo rejects a record changed since the save.
 
 The constructors and calculation helpers expect trusted inputs. Clients must validate incoming data and completed records with the schema helpers before rendering, caching, or writing them. Constructors do not replace schema validation.
+
+## Plan a recording
+
+Clients supply an ID and a clock, choose the mode in trusted code, and persist the returned change through their own storage adapter. They can reuse the same input to preview a recording before writing it.
+
+```js
+import { DEFAULT_CARDS, parseDurationInput, planActivity, prepareEntry } from 'daily-karte';
+
+const now = Date.parse('2026-03-29T12:00:00+02:00');
+const target = { card: DEFAULT_CARDS[0], id: 'example' };
+const duration = parseDurationInput('15');
+if (duration === undefined) throw new Error('The duration is invalid.');
+const prepared = prepareEntry(target, { now, end: now, duration });
+if ('error' in prepared) throw new Error(prepared.error);
+const change = planActivity([], prepared.entry, 'append');
+if ('error' in change) throw new Error(change.error);
+```
+
+`parseDurationInput` converts blank text to `null` and numeric text to whole minutes from 1 to 1440. The caller must reject an invalid result of `undefined` before calling `prepareEntry`, because an omitted or undefined duration uses the card preset. An explicit `null` creates a point event.
+
+`prepareEntry` accepts a future tolerance in milliseconds as its third argument. Web passes 60000, while Raycast and the journal service use zero. For edits, callers supply only `{ previous }` as the target to preserve the original ID, creation time and card snapshot. They check the stored version before applying the edit with `saveActivity`.
+
+`planActivity` rejects a reused ID in either mode. A storage adapter that supports retries must check for a completed write before submitting another change. The `merge` mode uses the existing neighbor rules. The `append` mode keeps adjacent entries separate and rejects timed overlaps for the same card and local ending day. Neither function checks permissions or writes data.
 
 ## Validate and synchronize data
 
@@ -128,8 +151,8 @@ The adapter is tested with SDK substitutes. Live Firebase authentication, deploy
 
 ## Import a focused module
 
-- `daily-karte/model` provides activity creation, merge and undo behavior, time calculations, and summaries.
-- `daily-karte/schema` provides the record, state, and change validators.
+- `daily-karte/model` provides `prepareEntry` and `planActivity` alongside the existing activity, time and summary helpers.
+- `daily-karte/schema` provides `parseDurationInput`, `isValidDuration` and `isValidRecordingTime` alongside the record, state and change validators.
 - `daily-karte/sync-state` provides the pure change-queue and reconciliation helpers.
 - `daily-karte/account` provides the account store with an explicit connector.
 - `daily-karte/firebase` provides the injectable Firebase session adapter.

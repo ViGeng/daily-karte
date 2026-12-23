@@ -381,3 +381,11 @@ All 159 server tests passed with local Firestore and sign-in emulators. The dire
 The plan was to make recording testable without mounting a browser view or a Raycast form. The browser now plans each change before mutating its account state. The Raycast adapter keeps the original write attempt for an unchanged draft and rejects a different account or project. Both use the same published model. The offline shell includes the browser planner.
 
 All 116 Web and package tests and 43 Raycast tests passed. The cross-client check compared a timed activity and an event with no duration on a clock-change day. All three clients agreed on the activity fields and daily totals. The in-memory host also rejected an overlap and recovered the original receipt on retry. The tests did not access a live account.
+
+## Shared recording rules in 0.1.2
+
+2026-12-23 02:28 CET
+
+This release brings the three recording paths onto one validated package. Web and Raycast share duration parsing and preserve edit snapshots. The journal keeps append-only writes and receipt replay. The synthetic checks cover adjacent records, clock tolerance and both daylight-saving transitions. The release checks require matching dependency versions and registry integrity across the three clients.
+
+The journal now accepts historical one-time activities from Web when reading a day. It still rejects those labels as writable card IDs. A regression test verifies that retrying chat capture preserves the original Web entry.

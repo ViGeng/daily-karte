@@ -1,6 +1,6 @@
 {
   "name": "daily-karte",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "source": "npm",
-  "integrity": "sha512-M5lT3tTvmvgwLuHgzRu0AjAZ4AcXNedOBMerKd5aYPWO4Zom9+d9g1zItsY16N1AmWKy/v2gf6LLJIrRXMDZoA=="
+  "integrity": "sha512-PVIf7oWSGdB4wvEQSADMq+zECQZvFMJeNGELMWep+1bqAKtVJVKxuotr6hNH0Fhd9IQEhoSA308s21WK+IVd+Q=="
 }

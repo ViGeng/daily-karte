@@ -33,6 +33,13 @@ export interface EntryOptions {
   note?: string;
 }
 
+export type RecordingTarget = { id: string; card: CardInput } | { previous: Entry };
+
+export interface RecordingInput extends EntryOptions {
+  now: number;
+  end: number;
+}
+
 export interface State {
   cards: Card[];
   entries: Entry[];

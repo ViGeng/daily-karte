@@ -87,6 +87,19 @@ test('The domain rejects malformed cards, invalid history and duplicate entry ID
   fails('INVALID_INPUT', () => summaryFor({ ...day, until: day.until + 1 }, []));
 });
 
+test('A Web one-time label belongs to history and cannot identify a document or an operation.', () => {
+  const name = 'Train / bus';
+  const label = 'oneoff:' + name;
+  const history = [{ ...record('train', now), name, cardId: label }];
+  const day = dayFor('2026-12-21');
+  assert.deepEqual(summaryFor(day, history), { count: 1, totalMinutes: 10 });
+  assert.deepEqual(prepareActivity(input, card, history, now, 'new', 'append').before, []);
+  fails('INVALID_INPUT', () => summaryFor(day, [{ ...history[0], cardId: 'oneoff:other' }]));
+  fails('INVALID_INPUT', () => summaryFor(day, [{ ...history[0], id: label }]));
+  fails('INVALID_INPUT', () => captureDay({ ...input, operationId: label }, now));
+  fails('INVALID_INPUT', () => captureDay({ ...input, cardId: label }, now));
+});
+
 test('Local midnight bounds span both Berlin clock changes and validate calendar dates.', () => {
   for (const [date, from, until] of [
     ['2026-03-29', '2026-03-28T23:00:00Z', '2026-03-29T22:00:00Z'],
@@ -273,6 +286,27 @@ test('A five-minute gap merges but six minutes or a different snapshot keep reco
   assert.deepEqual(prepare([previous, record('between', now - 33 * minute, null)]).before, []);
   const other = record('other', now - 32 * minute, 2, { ...card, id: 'coffee' });
   assert.deepEqual(prepare([other, previous]).before, []);
+});
+
+test('Hosted capture appends adjacent intervals but rejects overlaps with the same card.', () => {
+  const append = (entries: Entry[]) => prepareActivity(input, card, entries, now, 'new', 'append');
+  const adjacent = record('adjacent', now - 30 * minute);
+  const overlapping = record('overlap', now - 30 * minute + 1);
+  const other = { ...overlapping, cardId: 'other' };
+  const event = record('event', now - minute, null);
+  assert.deepEqual(append([adjacent, other, event]), append([]));
+  fails('ACTIVITY_OVERLAP', () => append([overlapping]));
+});
+
+test('Both modes check IDs across days and keep merged snapshots in approval order.', () => {
+  const previousDay = record('new', dayFor('2026-12-21').from - 1);
+  for (const mode of ['append', 'merge'] as const) {
+    fails('CONFLICT', () => prepareActivity(input, card, [previousDay], now, 'new', mode));
+  }
+  const earlier = record('earlier', now - 40 * minute);
+  const later = record('later', now - 30 * minute);
+  const change = prepareActivity(input, card, [earlier, later], now, 'new');
+  assert.deepEqual(change.before, [later, earlier]);
 });
 
 test('Summaries include all 400 activities on the ending day and reject a partial total.', () => {
