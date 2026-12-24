@@ -22,7 +22,7 @@
   "dependencies": {
     "@google-cloud/firestore": "9.4.1",
     "@modelcontextprotocol/server": "2.6.0",
-    "daily-karte": "0.1.1",
+    "daily-karte": "0.1.2",
     "firebase-admin": "14.7.0",
     "jose": "6.3.1",
     "oidc-provider": "9.16.2",

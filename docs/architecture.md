@@ -38,6 +38,8 @@ The [in-memory and Firestore adapters](../server/src/store/index.ts) implement t
 
 ## Verify a recording across clients
 
+The package exports `parseDurationInput` for text fields and `prepareEntry` for all three clients. The browser passes 60 seconds of clock tolerance. The extension and the journal use zero. Each adapter chooses its recording mode. A form edit preserves the original record identity. The chat service uses `planActivity` in append mode and checks saved receipts before retrying. It never lets a request select the merge mode. The service and direct clients still write through their own storage adapters.
+
 The [browser planner](../web/recording.js) reads an account snapshot and returns a proposed change. The view applies that change only after validation. The planner retains historical names and creation times during edits. The [Raycast form adapter](../raycast/src/lib/forms.ts) binds its candidate to the original account and project. A retry of the same input retains its ID and the original write attempt. Both adapters delegate activity creation to the published package. The browser uses its local snapshot for merging. Raycast checks storage versions when committing a merge.
 
 The hosted journal uses the same activity model, but its owner policy permits appends only. An assistant cannot implicitly replace a nearby record. An overlapping timed entry on the same card and ending day requires a correction. The host chooses the policy before a client submits input.
@@ -73,7 +75,7 @@ When developing an unpublished core change, maintainers use `npm run build:web:l
 
 The shared module copies in `dist` are deployment artifacts. They do not have a separate implementation or maintenance history. The Web application uses local files so that its static hosting and offline shell do not depend on an npm CDN.
 
-The current Web source enables the core's optional remembered-account startup. The core restores a validated local account cache before the browser connects Firebase. It distinguishes that local identity from authenticated cloud access, preserves local edits through session restoration, and keeps each outbox tied to its account. The browser displays sign-in recovery without hiding the workspace. Version 0.1.1 includes this behavior, and both clients pin that shared release.
+The current Web source enables the core's optional remembered-account startup. The core restores a validated local account cache before the browser connects Firebase. It distinguishes that local identity from authenticated cloud access, preserves local edits through session restoration, and keeps each outbox tied to its account. The browser displays sign-in recovery without hiding the workspace. The shared package has included this behavior since version 0.1.1.
 
 ## Develop the Raycast extension
 
@@ -96,7 +98,7 @@ An unchanged recording form retains its exact attempted result across client ins
 
 ## Change the core version deliberately
 
-The Web build, Raycast and the journal service pin `daily-karte@0.1.1`. A separate local Web build supports unpublished core development.
+The Web build, Raycast and the journal service pin `daily-karte@0.1.2`. A separate local Web build supports unpublished core development.
 
 After a core behavior change, maintainers must complete the release and client update together.
 

@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import {
-  createEntry, dateKey, isValidCard, isValidEntry, isValidState,
-  listEntriesForDay, saveActivity, summarizeDay, weekStart,
+  dateKey, isValidCard, isValidRecordingTime, isValidState, listEntriesForDay,
+  planActivity, prepareEntry, summarizeDay, weekStart,
 } from 'daily-karte';
 import type { Card, Entry } from 'daily-karte';
 import { z } from 'zod';
@@ -73,13 +73,10 @@ export async function periodSummary(
 }
 
 function resolveCapture(input: Capture, now: number) {
-  if (!captureSchema.safeParse(input).success || !Number.isSafeInteger(now)
-      || !Number.isFinite(new Date(now).getTime())) {
-    throw new ServiceError('INVALID_INPUT');
-  }
+  if (!captureSchema.safeParse(input).success) throw new ServiceError('INVALID_INPUT');
   const { endTime } = input;
   const end = endTime === undefined ? now : Date.parse(endTime);
-  if (!Number.isFinite(end) || end > now) throw new ServiceError('INVALID_INPUT');
+  if (!isValidRecordingTime(end, now)) throw new ServiceError('INVALID_INPUT');
   if (endTime !== undefined) {
     // Date.parse truncates fractions, so a later instant can fall in the same millisecond.
     if (end === now && /\.[0-9]{3}0*[1-9]/.test(endTime)) throw new ServiceError('INVALID_INPUT');
@@ -101,7 +98,9 @@ export function captureDay(input: Capture, now: number): Day {
 }
 
 function validateEntries(entries: Entry[]) {
-  if (!isValidState({ cards: [], entries }) || entries.some(entry => !idPattern.test(entry.cardId))) {
+  // Web stores one-time names as snapshot labels. Only actual card IDs can address documents.
+  if (!isValidState({ cards: [], entries }) || entries.some(entry =>
+    !idPattern.test(entry.cardId) && entry.cardId !== 'oneoff:' + entry.name)) {
     throw new ServiceError('INVALID_INPUT');
   }
 }
@@ -115,24 +114,14 @@ export function prepareActivity(
   if (!isValidCard(card)) throw new ServiceError('INVALID_INPUT');
   if (card.id !== input.cardId) throw new ServiceError('NOT_FOUND');
   validateEntries(entries);
-  // The core treats a matching ID as an edit. Only the journal can recognize a replay.
-  if (entries.some(entry => entry.id === entryId)) throw new ServiceError('CONFLICT');
-  const incoming = createEntry(card, {
+  const prepared = prepareEntry({ card, id: entryId }, {
     now, end, duration: input.durationMinutes, note: input.note,
   });
-  incoming.id = entryId;
-  if (!isValidEntry(incoming)) throw new ServiceError('INVALID_INPUT');
-
-  const today = listEntriesForDay(entries, day.date);
-  if (mode === 'append') {
-    // The journal can append adjacent intervals, but it cannot replace an existing entry.
-    const { start } = incoming;
-    if (start !== null && today.some(row => row.cardId === incoming.cardId && row.start !== null
-      && row.start < incoming.end && start < row.end)) throw new ServiceError('ACTIVITY_OVERLAP');
-    return { entry: incoming, before: [] };
-  }
-  const { entry, before } = saveActivity(today, incoming);
-  return { entry, before };
+  if ('error' in prepared) throw new ServiceError('INVALID_INPUT');
+  const change = planActivity(entries, prepared.entry, mode);
+  if ('error' in change) throw new ServiceError(change.error);
+  // The approval digest depends on snapshots being ordered by descending end time.
+  return { entry: change.entry, before: listEntriesForDay(change.before, day.date) };
 }
 
 export function summaryFor(day: Day, entries: Entry[]): { count: number; totalMinutes: number } {

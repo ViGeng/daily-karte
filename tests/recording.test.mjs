@@ -38,6 +38,25 @@ test('One-time activities need a name and never create a new preset.', () => {
   assert.throws(() => planRecording(empty, { ...input, oneoffName: ' ' }, now), /name/);
 });
 
+test('The Web editor accepts one minute of clock drift and rejects any larger gap.', () => {
+  const input = { ...fields, time: '11:01', duration: ' 1440 ' };
+  const { entry } = planRecording(empty, input, now);
+  assert.equal(entry.end, now + 60_000);
+  assert.equal(entry.duration, 1440);
+  assert.throws(() => planRecording(empty, input, now - 1), /past or present/);
+});
+
+test('An edit that joins neighboring activity can be undone without losing either original.', () => {
+  const first = planRecording(empty, fields, now);
+  const second = planRecording({ ...empty, entries: first.entries }, { ...fields, time: '11:00', duration: '' }, now);
+  const state = { ...empty, entries: second.entries };
+  const change = planRecording(state, { ...fields, time: '11:00', duration: '30', original: second.entry }, now);
+  assert.equal(change.merged, true);
+  assert.equal(change.entry.id, second.entry.id);
+  assert.equal(change.entry.duration, 50);
+  assert.deepEqual(undoActivity(change.entries, change), second.entries);
+});
+
 test('Invalid input cannot change the journal.', () => {
   for (const patch of [{ cardId: 'missing' }, { duration: '2.3' }, { note: 'a'.repeat(501) }, { time: '11:30' }]) {
     assert.throws(() => planRecording(empty, { ...fields, ...patch }, now));

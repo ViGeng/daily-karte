@@ -7,16 +7,22 @@ const core = JSON.parse(await readFile(new URL('packages/core/package.json', roo
 const raycast = JSON.parse(await readFile(new URL('raycast/package.json', root), 'utf8'));
 const web = JSON.parse(await readFile(new URL('web/package.json', root), 'utf8'));
 const server = JSON.parse(await readFile(new URL('server/package.json', root), 'utf8'));
-assert.equal(server.dependencies[core.name], core.version,
-  'The journal application must use the same release as the other clients.');
+const release = core.version;
+let integrity;
+for (const [directory, manifest] of Object.entries({ web, raycast, server })) {
+  const lock = JSON.parse(await readFile(new URL(directory + '/package-lock.json', root), 'utf8'));
+  const dependency = lock.packages['node_modules/' + core.name];
+  assert.equal(manifest.dependencies[core.name], release);
+  assert.equal(lock.packages[''].dependencies[core.name], release);
+  assert.equal(dependency.version, release);
+  assert.equal(dependency.resolved, `https://registry.npmjs.org/daily-karte/-/daily-karte-${release}.tgz`);
+  assert.match(dependency.integrity, /^sha512-/);
+  integrity ??= dependency.integrity;
+  assert.equal(dependency.integrity, integrity);
+}
 const journalFiles = new Set(['application.ts', 'contracts.ts', 'domain/index.ts', 'policy/index.ts', 'policy/drafts.ts']
   .map(name => new URL('server/src/' + name, root).href));
 const journalLibraries = new Set(['daily-karte', 'zod', 'node:crypto', 'node:util']);
-assert.equal(web.dependencies[core.name], core.version,
-  'The Web dependency must match the shared core version. Update it when preparing a core release.');
-assert.equal(raycast.dependencies[core.name], core.version,
-  'The Raycast dependency must match the shared core version. Update it when preparing a core release.');
-
 async function inspect(directory, platform) {
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     const url = new URL(entry.name, directory);

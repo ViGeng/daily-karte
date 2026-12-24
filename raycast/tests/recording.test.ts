@@ -65,3 +65,21 @@ test("The form validates time, note length and duration without opening Raycast.
     assert.throws(() => prepareRecording(origin, { ...fields, ...patch }, undefined, now));
   }
 });
+
+test("Editing uses the recorded card snapshot even after the preset changes.", () => {
+  const original = prepareRecording(origin, fields, undefined, now);
+  const previous = { record: original.entry, updateTime: "first" };
+  const changed = { ...card, name: "New name", color: "amber" };
+  const draft = prepareRecording(
+    { ...origin, card: changed, previous },
+    { ...fields, note: "Edited" },
+    undefined,
+    now + 1,
+  );
+  assert.deepEqual(draft.entry, { ...original.entry, note: "Edited" });
+});
+
+test("A retry cannot bypass the strict end time check if the clock moves back.", () => {
+  const draft = prepareRecording(origin, fields, undefined, now);
+  assert.throws(() => prepareRecording(origin, fields, draft, now - 1), /future/);
+});

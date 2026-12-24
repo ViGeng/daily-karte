@@ -39,23 +39,25 @@ Run `npm --prefix server run review` in an interactive terminal to try the appro
 
 The [application interface](docs/architecture.md#add-a-journal-client) gives an authenticated host a list of operations and one way to execute them. The host chooses the storage adapter and supplies the caller. A client cannot grant itself access by adding fields to a request. The MCP adapter translates between this interface and the chat protocol.
 
-The Web application and Raycast use the same domain package directly with their own account and storage adapters. Neither client needs a running MCP server. The published MCP tag describes the deployed version. Changes on the main branch require a separate service deployment.
+The Web application and Raycast use the same domain package directly with their own account and storage adapters. Neither client needs a running MCP server. The MCP tag identifies a historical release. Changes on the main branch require a separate service deployment.
 
 The [cross-client check](docs/architecture.md#verify-a-recording-across-clients) uses the Web planner, Raycast form and journal application with synthetic activities. Run `npm run check:clients` after installing the three clients and building the Web output. The check compares record fields and totals without opening a personal journal.
 
 ## Shared npm package
 
-The `daily-karte@0.1.1` package is [published on npm](https://www.npmjs.com/package/daily-karte/v/0.1.1). Its source lives in [`packages/core`](packages/core/README.md). It owns the shared activity behavior and account synchronization. It has no runtime dependencies and includes generated TypeScript declarations.
+All three clients now use the same recording validation and entry preparation. The Web editor accepts one minute of clock tolerance. Raycast and chat reject future times. Web and Raycast can merge neighbors, while chat keeps adjacent records separate and rejects overlaps on the same card. Each client still controls its own persistence and retries.
+
+All three clients pin [`daily-karte@0.1.2`](https://www.npmjs.com/package/daily-karte/v/0.1.2). Its source lives in [`packages/core`](packages/core/README.md). It owns the shared activity behavior and account synchronization. It has no runtime dependencies and includes generated TypeScript declarations.
 
 The browser release build uses the published npm package pinned by `web/package.json` and its independent lockfile. Its platform code lives in `web`, and `dist` contains the generated deployment output. The Raycast extension pins the same published package with its own lockfile. Its official service configuration is built in, so users only need Google authorization. [`docs/architecture.md`](docs/architecture.md) explains the release build and the separate local-core development build.
 
-The npm-backed Web release 0.1.1 is deployed at [dailykarte.web.app](https://dailykarte.web.app). The public entry page, service worker, startup modules, and core provenance match the validated release files. Automated startup checks use simulated authentication. Wei verified the deployed instant-startup behavior and reported that it works. Broader cross-device testing remains incomplete.
+You can check the [Web build metadata](https://dailykarte.web.app/core-release.json) against the registry version and integrity in `web/package-lock.json`. Web, Raycast and the journal service ship independently.
 
 The Raycast Record Activity command displays activity cards in a searchable six-column gallery with square icon tiles, names, and default durations. Its native forms support recording activities and creating or editing cards. The Today command defaults to Timeline and remembers whether you last selected Timeline or By Activity. The separate This Week command displays the current week's calendar across the full content area. It has no day list, statistics sidebar, or explanatory text. Card changes affect future recordings and preserve saved historical details. Saves use version-conditioned atomic commits to protect concurrent edits.
 
 For manual Raycast testing, run `npm --prefix raycast run dev`. Wei tested the native commands and reported that they work well. The final standalone distribution build also has native Capture Window evidence for all three commands. Maintainer configuration is documented in `raycast/DEVELOPMENT.md`.
 
-The [new-extension Store submission](https://github.com/raycast/extensions/pull/33505) is ready for Raycast review. Store-facing documentation and release files are exported with `node scripts/export-raycast.mjs /path/to/extensions/daily-karte`. The export preserves the registry dependency and its license notices.
+The [initial Raycast release](https://github.com/raycast/extensions/pull/33505) has merged. Start Store updates from the latest official extension so that later widget contributions remain intact.
 
 The reviewer follow-up uses Raycast's official Google OAuth utilities and preserves the exact attempted merge result for unchanged-form retries. Wei reopened a command after the migration and confirmed that the existing account data loads normally. The extension's 39 tests cover its Firebase adapter, provider configuration, input validation, and calendar presentation.
 
@@ -72,7 +74,7 @@ The package checks generate local-core development output. Before deploying, run
 
 The current source adds instant startup on previously signed-in devices. Once this version has saved the account locally, reopening shows its cached cards and records immediately. Recording saves locally while Firebase restores sign-in and synchronizes in the background. If sign-in requires attention, the app shows “Sign in to sync” and keeps local recording available. Pending changes remain tied to their original account, and signing out clears the remembered startup account while retaining that account's offline backup.
 
-Release 0.1.1 includes this startup behavior, and both clients pin the published core with matching registry integrity. A first sign-in, a device without a valid cache, or cleared browser storage still requires the usual account loading. The first opening after upgrading establishes the remembered account for later launches.
+The package has supported this startup behavior since 0.1.1. A first sign-in, a device without a valid cache, or cleared browser storage still requires the usual account loading. The first opening after upgrading establishes the remembered account for later launches.
 
 The startup implementation passed all 106 Web and core tests, lint, syntax checks, generated-file checks, and standalone JavaScript and TypeScript package-consumer checks. The UI regression uses a DOM substitute and simulated authentication. Wei subsequently verified that the deployed instant-startup behavior works.
 

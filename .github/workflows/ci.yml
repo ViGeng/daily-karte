@@ -44,6 +44,11 @@ jobs:
         run: node scripts/check-package.mjs
       - name: Verify Web release build
         run: npm run build:web && npm run check:web:release
+      - name: Check that the three clients agree on synthetic recordings
+        run: |
+          npm --prefix raycast ci --ignore-scripts
+          npm --prefix server ci --ignore-scripts
+          npm run check:clients
       - name: Audit development dependencies
         run: npm audit --audit-level=low --registry=https://registry.npmjs.org
       - name: Package the checked static release

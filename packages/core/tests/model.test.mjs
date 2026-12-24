@@ -5,6 +5,8 @@ import {
   DEFAULT_CARDS,
   DURATION_OPTIONS,
   createEntry,
+  prepareEntry,
+  planActivity,
   dateKey,
   formatDuration,
   listEntriesForDay,
@@ -18,7 +20,7 @@ import {
   saveActivity,
   undoActivity,
 } from '../lib/model.js';
-import { isValidEntry } from '../lib/schema.js';
+import { isValidDuration, isValidEntry, isValidRecordingTime, parseDurationInput } from '../lib/schema.js';
 
 const gym = DEFAULT_CARDS.find(card => card.id === 'gym');
 const coffee = DEFAULT_CARDS.find(card => card.id === 'coffee');
@@ -326,6 +328,101 @@ test('A record can override or remove the default duration.', () => {
   assert.equal(createEntry(gym, { now, duration: null }).start, null);
   for (const duration of [0, -1, NaN, Infinity, '30']) {
     assert.throws(() => createEntry(gym, { now, duration }), RangeError);
+  }
+});
+
+test('The form parser keeps blank durations distinct from invalid input and accepts whole numeric minutes.', () => {
+  for (const text of ['', ' \t', '\n']) assert.equal(parseDurationInput(text), null);
+  for (const [text, expected] of [['1', 1], [' 30 ', 30], ['1.0', 1], ['1e2', 100], ['1440', 1440]]) {
+    assert.equal(parseDurationInput(text), expected);
+  }
+  for (const text of [null, 15, '0', '-1', '1.5', '1441', 'NaN', 'Infinity', '30 min']) {
+    assert.equal(parseDurationInput(text), undefined);
+  }
+  assert.ok(isValidDuration(null));
+  assert.ok(!isValidDuration(undefined));
+  assert.ok(!isValidDuration('15'));
+});
+
+test('The clock accepts a one-minute allowance only when the caller requests it.', () => {
+  const now = localTime(4, 18);
+  assert.ok(isValidRecordingTime(now, now));
+  assert.ok(!isValidRecordingTime(now + 1, now));
+  assert.ok(isValidRecordingTime(now + 60_000, now, 60_000));
+  assert.ok(!isValidRecordingTime(now + 60_001, now, 60_000));
+  for (const tolerance of [-1, 0.1, NaN, Infinity, '60000']) {
+    assert.ok(!isValidRecordingTime(now, now, tolerance));
+  }
+});
+
+test('A normalized recording uses only the supplied clock and ID and preserves historical edits.', () => {
+  const now = localTime(4, 18);
+  const target = { card: gym, id: 'walk' };
+  const input = { now, end: now - 60_000 };
+  const { entry } = prepareEntry(target, input);
+  assert.deepEqual(entry, { ...createEntry(gym, input), id: target.id });
+  assert.deepEqual(prepareEntry(target, input), { entry });
+  const previous = Object.freeze({ ...entry, name: 'Former name', icon: 'leaf', color: 'rose' });
+  const edit = prepareEntry({ previous }, { ...input, now: now + 100, duration: null, note: 'Edited' });
+  assert.deepEqual(edit.entry, { ...previous, duration: null, start: null, note: 'Edited' });
+  assert.deepEqual(prepareEntry({ previous: { ...previous, start: 0 } }, input), { error: 'INVALID_INPUT' });
+  assert.deepEqual(prepareEntry({ ...target, previous }, input), { error: 'INVALID_INPUT' });
+  assert.deepEqual(prepareEntry(null, input), { error: 'INVALID_INPUT' });
+  assert.deepEqual(prepareEntry(target, null), { error: 'INVALID_INPUT' });
+  assert.deepEqual(prepareEntry({ ...target, id: 'bad/id' }, input), { error: 'INVALID_INPUT' });
+  for (const duration of [null, 1, 1440]) {
+    assert.equal(prepareEntry(target, { ...input, duration }).entry.duration, duration);
+  }
+  for (const patch of [{ duration: 1.5 }, { duration: 0 }, { duration: 1441 }, { note: 'x'.repeat(501) }, { note: 1 }]) {
+    assert.deepEqual(prepareEntry(target, { ...input, ...patch }), { error: 'INVALID_INPUT' });
+  }
+  for (const patch of [{ now: undefined }, { now: Infinity }, { end: 1.5 }, { end: now + 1 }]) {
+    assert.deepEqual(prepareEntry(target, { ...input, ...patch }), { error: 'INVALID_TIME' });
+  }
+  assert.equal(prepareEntry(target, { now, end: now + 60_000 }, 60_000).entry.end, now + 60_000);
+  assert.equal(prepareEntry(target, { now, end: now + 60_001 }, 60_000).error, 'INVALID_TIME');
+});
+
+test('Append, merge and edit have distinct effects on historical records.', () => {
+  const now = localTime(4, 18);
+  const prepare = (id, end, duration = 15, card = gym) => prepareEntry({ id, card }, { now, end, duration }).entry;
+  const first = Object.freeze(prepare('first', now - 15 * 60_000));
+  const history = Object.freeze([first]);
+  const next = prepare('second', now);
+  const appended = planActivity(history, next, 'append');
+  assert.deepEqual(appended, { entries: [first, next], entry: next, before: [], merged: false });
+  const merged = planActivity(history, next, 'merge');
+  assert.equal(merged.entry.duration, 30);
+  assert.deepEqual(merged.before, history);
+  assert.deepEqual(undoActivity(merged.entries, merged), history);
+  for (const mode of ['append', 'merge']) {
+    assert.deepEqual(planActivity(history, first, mode), { error: 'CONFLICT' });
+  }
+  assert.deepEqual(planActivity(history, next, 'edit'), { error: 'INVALID_INPUT' });
+  const overlap = prepare('overlap', now, 16, { ...gym, name: 'Renamed' });
+  assert.deepEqual(planActivity(history, overlap, 'append'), { error: 'ACTIVITY_OVERLAP' });
+  const other = prepare('other', first.end, 15, coffee);
+  const point = prepare('point', first.end, null);
+  for (const entry of [other, point]) assert.deepEqual(planActivity(history, entry, 'append').entries, [first, entry]);
+  const late = prepare('late', localTime(3, 23, 58));
+  const early = prepare('early', localTime(4, 0, 3));
+  assert.deepEqual(planActivity([late], early, 'append').entries, [late, early]);
+});
+
+test('An append permits touching endpoints on either side and rejects even a millisecond of overlap.', () => {
+  const now = localTime(4, 18);
+  const prepare = (id, end) => prepareEntry({ id, card: gym }, { now, end, duration: 10 }).entry;
+  const existing = Object.freeze(prepare('first', now - 20 * 60_000));
+  const history = Object.freeze([existing]);
+  for (const end of [existing.start, existing.end + 10 * 60_000]) {
+    const incoming = prepare('second', end);
+    const change = planActivity(history, incoming, 'append');
+    assert.deepEqual(change.entries, [existing, incoming]);
+    assert.deepEqual(planActivity(change.entries, incoming, 'append'), { error: 'CONFLICT' });
+    assert.deepEqual(planActivity(change.entries, { ...incoming, note: 'Changed' }, 'merge'), { error: 'CONFLICT' });
+  }
+  for (const end of [existing.start + 1, existing.end + 10 * 60_000 - 1]) {
+    assert.deepEqual(planActivity(history, prepare('second', end), 'append'), { error: 'ACTIVITY_OVERLAP' });
   }
 });
 

@@ -1,3 +1,5 @@
+import { isValidDuration, isValidEntry, isValidRecordingTime } from './schema.js';
+
 /** @type {import('./types.js').Card[]} */
 export const DEFAULT_CARDS = [
   { id: 'breakfast', name: 'Breakfast', icon: 'sun', color: 'amber', duration: 20 },
@@ -94,21 +96,48 @@ export function createEntry(card, options = {}) {
   if (duration !== null && (!Number.isFinite(duration) || duration <= 0)) {
     throw new RangeError('The duration must be positive or left blank.');
   }
-  const start = duration === null ? null : end - duration * 60_000;
-  if (start !== null) validDate(start);
+  const entry = entrySnapshot(card, createId(), now, end, duration, options.note);
+  if (entry.start !== null) validDate(entry.start);
+  return entry;
+}
+
+function entrySnapshot(card, id, createdAt, end, duration, note) {
   return {
-    id: createId(),
+    id,
     cardId: card.id,
     name: card.name.trim(),
     icon: card.icon || 'sun',
     color: card.color || 'sage',
-    start,
+    start: duration === null ? null : end - duration * 60_000,
     end,
     duration,
-    note: typeof options.note === 'string' ? options.note : '',
+    note: typeof note === 'string' ? note : '',
     estimated: true,
-    createdAt: now,
+    createdAt,
   };
+}
+
+/**
+ * The caller supplies the identity, clock and end time after parsing its form or protocol.
+ * @param {import('./types.js').RecordingTarget} target
+ * @param {import('./types.js').RecordingInput} input
+ * @param {number} [tolerance]
+ * @returns {{ entry: import('./types.js').Entry } | { error: 'INVALID_TIME' | 'INVALID_INPUT' }}
+ */
+export function prepareEntry(target, input, tolerance = 0) {
+  if (!target || typeof target !== 'object' || !input || typeof input !== 'object') return { error: 'INVALID_INPUT' };
+  const { now, end, note } = input;
+  if (!isValidRecordingTime(end, now, tolerance)) return { error: 'INVALID_TIME' };
+  const previous = target.previous;
+  if ('previous' in target && ('card' in target || 'id' in target || !isValidEntry(previous))) {
+    return { error: 'INVALID_INPUT' };
+  }
+  const card = previous ? { ...previous, id: previous.cardId } : target.card;
+  const duration = input.duration === undefined ? (card?.duration ?? null) : input.duration;
+  if (typeof card?.name !== 'string' || !isValidDuration(duration)
+    || (note !== undefined && typeof note !== 'string')) return { error: 'INVALID_INPUT' };
+  const entry = entrySnapshot(card, previous?.id ?? target.id, previous?.createdAt ?? now, end, duration, note);
+  return isValidEntry(entry) ? { entry } : { error: 'INVALID_INPUT' };
 }
 
 /** @param {import('./types.js').Entry[]} entries @param {string} key */
@@ -259,6 +288,26 @@ function weeklyTimeBlocks(entries, days) {
   });
 }
 
+/**
+ * The caller selects the mode independently of the submitted activity. A new ID cannot edit history.
+ * @param {import('./types.js').Entry[]} entries
+ * @param {import('./types.js').Entry} incoming
+ * @param {'merge' | 'append'} mode
+ * @returns {import('./types.js').ActivityChange | { error: 'CONFLICT' | 'ACTIVITY_OVERLAP' | 'INVALID_INPUT' }}
+ */
+export function planActivity(entries, incoming, mode) {
+  if (!isValidEntry(incoming)) return { error: 'INVALID_INPUT' };
+  if (entries.some(entry => entry.id === incoming.id)) return { error: 'CONFLICT' };
+  if (mode === 'merge') return saveActivity(entries, incoming);
+  if (mode !== 'append') return { error: 'INVALID_INPUT' };
+  const { start, end, cardId } = incoming;
+  if (start !== null && entries.some(row => row.cardId === cardId && row.start !== null
+    && row.start < end && start < row.end && dateKey(row.end) === dateKey(end))) {
+    return { error: 'ACTIVITY_OVERLAP' };
+  }
+  return { entries: [...entries, incoming], entry: incoming, before: [], merged: false };
+}
+
 /** @param {import('./types.js').Entry[]} entries @param {import('./types.js').Entry} incoming @returns {import('./types.js').ActivityChange} */
 export function saveActivity(entries, incoming) {
   const ordered = [...entries.filter(entry => entry.id !== incoming.id), incoming]
@@ -280,7 +329,7 @@ export function saveActivity(entries, incoming) {
       const duration = Math.ceil((end - Math.min(result.start, neighbor.start)) / 60_000);
       const note = [...new Set([result, neighbor].sort((a, b) => a.end - b.end)
         .map(entry => entry.note).filter(Boolean))].join('\n');
-      if (duration > 1440 || note.length > 500) continue;
+      if (!isValidDuration(duration) || note.length > 500) continue;
       result = { ...result, start: end - duration * 60_000, end, duration, note };
       affected.add(neighbor.id);
       ordered.splice(neighborIndex, 1);
